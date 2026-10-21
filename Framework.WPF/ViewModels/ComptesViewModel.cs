@@ -229,6 +229,10 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
         {
             MessageErreur = Refus("enregistrer un compte");
         }
+        catch (ConflitEntrePostesException ex)
+        {
+            MessageErreur = ex.Message;
+        }
         catch (Exception ex)
         {
             MessageErreur = "Enregistrement impossible. Réessayez.";
@@ -294,6 +298,10 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
         {
             MessageErreur = Refus("activer ou désactiver un compte");
         }
+        catch (ConflitEntrePostesException ex)
+        {
+            MessageErreur = ex.Message;
+        }
         catch (Exception ex)
         {
             MessageErreur = "Opération impossible. Réessayez.";
@@ -352,6 +360,10 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
         catch (AutorisationRefuseeException)
         {
             MessageErreur = Refus("dégeler un compte");
+        }
+        catch (ConflitEntrePostesException ex)
+        {
+            MessageErreur = ex.Message;
         }
         catch (Exception ex)
         {
@@ -416,6 +428,10 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
         catch (AutorisationRefuseeException)
         {
             MessageErreur = Refus("supprimer un compte");
+        }
+        catch (ConflitEntrePostesException ex)
+        {
+            MessageErreur = ex.Message;
         }
         catch (Exception ex)
         {

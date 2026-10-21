@@ -176,6 +176,13 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
         {
             MessageErreur = Refus("enregistrer");
         }
+        catch (ConflitEntrePostesException ex)
+        {
+            // La phrase vient déjà du socle Data : l'écran la montre telle quelle,
+            // sans popup. Un conflit entre deux postes est un événement de travail,
+            // pas une panne — et le finally recharge la liste, donc la vraie valeur.
+            MessageErreur = ex.Message;
+        }
         catch (Exception ex)
         {
             MessageErreur = "Enregistrement impossible. Réessayez.";
@@ -229,6 +236,10 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
         catch (AutorisationRefuseeException)
         {
             MessageErreur = Refus("supprimer");
+        }
+        catch (ConflitEntrePostesException ex)
+        {
+            MessageErreur = ex.Message;
         }
         catch (Exception ex)
         {

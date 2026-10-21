@@ -34,8 +34,17 @@ public sealed class UnitOfWork : IUnitOfWork
         return depot;
     }
 
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-        => _context.SaveChangesAsync(cancellationToken);
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw TraduireConflit(ex);
+        }
+    }
 
     public async Task ExecuteInTransactionAsync(
         Func<CancellationToken, Task> action,
@@ -44,13 +53,29 @@ public sealed class UnitOfWork : IUnitOfWork
         // CreateExecutionStrategy rend la transaction compatible avec
         // EnableRetryOnFailure : sans lui, Npgsql lève une InvalidOperationException.
         var strategy = _context.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+
+        try
         {
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-            await action(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        });
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+                await action(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            });
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // La transaction est déjà annulée par l'échec : rien n'est passé.
+            throw TraduireConflit(ex);
+        }
     }
+
+    /// <summary>
+    /// Le jeton de concurrence est une donnée de bas de page technique : ce que
+    /// l'écran doit lire, c'est une phrase sur ce qui s'est passé entre deux postes.
+    /// </summary>
+    private static ConflitEntrePostesException TraduireConflit(DbUpdateConcurrencyException ex)
+        => new(ex.Entries.Select(entrée => entrée.Entity.GetType().Name).Distinct().ToArray(), ex);
 
     public void Dispose()
     {

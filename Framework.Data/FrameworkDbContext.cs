@@ -16,6 +16,12 @@ public class FrameworkDbContext : DbContext
     /// <summary>Taille d'un identifiant de connexion tracé : la colonne de « qui ».</summary>
     public const int TailleColonneAuteur = 64;
 
+    /// <summary>
+    /// Colonne système PostgreSQL : changée à chaque écriture de la ligne, donc
+    /// jeton de concurrence optimiste sans colonne à créer ni à entretenir.
+    /// </summary>
+    public const string ColonneConcurrence = "xmin";
+
     public DbSet<CompteEntity> Comptes => Set<CompteEntity>();
 
     /// <summary>Table de démonstration du CRUD : à supprimer avec l'écran « Exemples ».</summary>
@@ -42,6 +48,7 @@ public class FrameworkDbContext : DbContext
 
         AppliquerFiltresSuppressionLogique(modelBuilder);
         BornersColonnesAuteur(modelBuilder);
+        AjouterConcurrenceOptimiste(modelBuilder);
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -100,6 +107,28 @@ public class FrameworkDbContext : DbContext
                     entityBuilder.Property(propriete).HasMaxLength(TailleColonneAuteur);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Deux postes qui ouvrent la même ligne ne doivent pas se écriver dessus :
+    /// chaque entité métier reçoit le jeton de concurrence PostgreSQL. Comme pour
+    /// les colonnes d'auteur, la convention s'applique aux entités d'un produit
+    /// dérivé sans qu'il la déclare — <c>xmin</c> est une colonne système, elle
+    /// ne crée donc aucune migration.
+    /// </summary>
+    private static void AjouterConcurrenceOptimiste(ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (!typeof(IEntity).IsAssignableFrom(entityType.ClrType) || entityType.IsOwned())
+            {
+                continue;
+            }
+
+            modelBuilder.Entity(entityType.ClrType)
+                .Property(typeof(uint), ColonneConcurrence)
+                .IsRowVersion();
         }
     }
 }
