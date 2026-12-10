@@ -126,7 +126,11 @@ public partial class App : Application
     {
         foreach (var ecran in Ecrans.Tous)
         {
-            Resources[ecran.ViewModelType] = new DataTemplate
+            // La clé implicite d'un DataTemplate est un DataTemplateKey, pas le
+            // type brut : c'est ce que le moteur WPF cherche quand il résout la
+            // vue d'un ViewModel. Une clé brute fait FindResource réussir mais
+            // l'application implicite échoue et la vue affiche ToString().
+            Resources[new System.Windows.DataTemplateKey(ecran.ViewModelType)] = new DataTemplate
             {
                 DataType = ecran.ViewModelType,
                 VisualTree = new System.Windows.FrameworkElementFactory(ecran.Vue),

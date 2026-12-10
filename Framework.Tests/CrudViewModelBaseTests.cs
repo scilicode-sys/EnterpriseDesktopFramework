@@ -2,7 +2,6 @@ using Framework.Core.Data;
 using Framework.Core.Notifications;
 using Framework.Core.Rbac;
 using Framework.WPF.Controls;
-using Framework.Core.Rbac;
 using Framework.Core.Sync;
 using Framework.Data;
 using Framework.Data.Entities;
