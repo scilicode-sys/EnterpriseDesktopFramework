@@ -30,13 +30,15 @@ public sealed class ConcurrenceTests
 
     public ConcurrenceTests()
     {
+        var session = new FakeSession();
+
         _options = new DbContextOptionsBuilder<FrameworkDbContext>()
             .UseInMemoryDatabase($"framework-concurrence-{Guid.NewGuid():N}")
             // La frontière transactionnelle de l'Unit of Work doit être testable sans
             // serveur : InMemory ne sait pas transactionner, il le dit par un warning
             // qu'EF transforme en erreur. Le rollback réel, lui, se vérifie sur PostgreSQL.
             .ConfigureWarnings(alertes => alertes.Ignore(InMemoryEventId.TransactionIgnoredWarning))
-            .AddInterceptors(new AuditSaveChangesInterceptor(new FakeSession(), new FakeHorloge()))
+            .AddInterceptors(new AuditSaveChangesInterceptor(() => session.CurrentUser, new FakeHorloge()))
             .Options;
     }
 

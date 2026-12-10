@@ -26,12 +26,19 @@ namespace Framework.Data;
 /// </remarks>
 public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
-    private readonly IAuthService _session;
+    private readonly Func<AppUser?> _sessionCourante;
     private readonly IHorloge _horloge;
 
-    public AuditSaveChangesInterceptor(IAuthService session, IHorloge horloge)
+    /// <summary>
+    /// La session arrive par une fonction, pas par l'service : « qui écrit ? » ne se
+    /// répond qu'au moment d'écrire. Le service de session complet dépend de la
+    /// fabrique de contexte, que la DI construit en passant par CET intercepteur —
+    /// l'injecter directement fermait une boucle et bloquait le poste au premier
+    /// accès aux données (mesuré : résolution suspendue sans fin, plus rien après).
+    /// </summary>
+    public AuditSaveChangesInterceptor(Func<AppUser?> sessionCourante, IHorloge horloge)
     {
-        _session = session;
+        _sessionCourante = sessionCourante;
         _horloge = horloge;
     }
 
@@ -60,7 +67,7 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
         }
 
         var maintenant = _horloge.Maintenant;
-        var auteur = _session.CurrentUser?.Username;
+        var auteur = _sessionCourante()?.Username;
 
         foreach (var entry in contexte.ChangeTracker.Entries())
         {

@@ -37,7 +37,7 @@ public sealed class AuditInterceptorTests
     private DbContextOptions<FrameworkDbContext> optionsAvecAudit(IAuthService session, string? nomBase = null)
         => new DbContextOptionsBuilder<FrameworkDbContext>()
             .UseInMemoryDatabase(nomBase ?? $"framework-audit-{Guid.NewGuid():N}")
-            .AddInterceptors(new AuditSaveChangesInterceptor(session, _horloge))
+            .AddInterceptors(new AuditSaveChangesInterceptor(() => session.CurrentUser, _horloge))
             .Options;
 
     private static FakeSession session(string role, string pseudo)
@@ -178,7 +178,7 @@ public sealed class AuditInterceptorTests
         var espion = new EspionDuChangeTracker();
         var options = new DbContextOptionsBuilder<FrameworkDbContext>()
             .UseInMemoryDatabase($"framework-audit-piege-{Guid.NewGuid():N}")
-            .AddInterceptors(new AuditSaveChangesInterceptor(connexion, _horloge), espion)
+            .AddInterceptors(new AuditSaveChangesInterceptor(() => connexion.CurrentUser, _horloge), espion)
             .Options;
 
         Guid id;

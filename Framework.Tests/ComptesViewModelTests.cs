@@ -32,7 +32,7 @@ public sealed class ComptesViewModelTests : IDisposable
             .UseInMemoryDatabase($"framework-comptes-{Guid.NewGuid():N}")
             // L'audit n'est plus dans le contexte : un poste le déclare via
             // AddFrameworkData, un test le déclare ici.
-            .AddInterceptors(new AuditSaveChangesInterceptor(_session, new FakeHorloge()))
+            .AddInterceptors(new AuditSaveChangesInterceptor(() => _session.CurrentUser, new FakeHorloge()))
             .Options;
 
         var services = new ServiceCollection();

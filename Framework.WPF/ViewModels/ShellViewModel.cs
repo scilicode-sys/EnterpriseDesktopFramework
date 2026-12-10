@@ -80,6 +80,10 @@ public partial class ShellViewModel : ObservableObject, IRecipient<ExternalEntit
             new NavigationItem("Exemples", "", typeof(ExempleViewModel), Droits.ExemplesConsulter),
             new NavigationItem("Comptes", "", typeof(ComptesViewModel), Droits.ComptesConsulter),
             new NavigationItem("Rôles et permissions", "", typeof(DroitsViewModel), Droits.DroitsConsulter),
+
+            // EF-12 : réglages du poste. Un rôle qui ne tient que « parametres.consulter »
+            // ouvre l'écran en lecture ; les boutons restent grisés par leurs droits.
+            new NavigationItem("Paramétrage", "\uE713", typeof(ParametresPosteViewModel), Droits.ParametresConsulter),
         };
 
         _navigation.CurrentViewModelChanged += (_, type) =>

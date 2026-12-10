@@ -123,6 +123,11 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
         var montant = decimal.Parse(Montant, NumberStyles.Number, CultureInfo.CurrentCulture);
         var id = LigneSelectionnee?.Id;
 
+        // Le message de fin de commande est gardé ici : le rechargement du
+        // finally termine en écrivant son comptage dans Etat, et écraserait
+        // « créée » / « enregistrée » si l'on s'y fiait.
+        string? resultat = null;
+
         try
         {
             // La vue grise déjà le bouton ; ceci est la vraie garde : atteint par
@@ -147,7 +152,7 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
                     Note = note,
                 });
 
-                Etat = $"« {libelle} » créée.";
+                resultat = $"« {libelle} » créée.";
             }
             else
             {
@@ -166,7 +171,7 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
                 existante.Montant = montant;
                 existante.Note = note;
 
-                Etat = $"« {libelle} » enregistrée.";
+                resultat = $"« {libelle} » enregistrée.";
             }
 
             await unTravail.SaveChangesAsync();
@@ -192,6 +197,7 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
         {
             EstOccupe = false;
             await rechargerAsync();
+            clore(resultat);
         }
     }
 
@@ -205,6 +211,8 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
             MessageErreur = "Sélectionnez une ligne à supprimer.";
             return;
         }
+
+        string? resultat = null;
 
         try
         {
@@ -230,7 +238,7 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
             depot.Remove(entite);
             await unTravail.SaveChangesAsync();
 
-            Etat = $"« {cible.Libelle} » supprimée.";
+            resultat = $"« {cible.Libelle} » supprimée.";
             Nouveau();
         }
         catch (AutorisationRefuseeException)
@@ -250,6 +258,7 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
         {
             EstOccupe = false;
             await rechargerAsync();
+            clore(resultat);
         }
     }
 
@@ -345,6 +354,19 @@ public partial class ExempleViewModel : ObservableObject, IRecipient<ExternalEnt
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Rend l'écran à l'opération qui vient de réussir : <see cref="rechargerAsync"/>
+    /// termine en écrivant son comptage dans <c>Etat</c>, ce qui effacerait la trace
+    /// de ce que l'exploitant a fait s'il ne restait que « 3 lignes affichées ».
+    /// </summary>
+    private void clore(string? resultat)
+    {
+        if (resultat is not null)
+        {
+            Etat = resultat;
+        }
     }
 
     /// <summary>Phrase d'écran d'un refus : la clef de permission reste au journal, pas au poste de travail.</summary>

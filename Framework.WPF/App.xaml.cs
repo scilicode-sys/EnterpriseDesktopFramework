@@ -78,6 +78,9 @@ public partial class App : Application
                 services.AddTransient<ExempleViewModel>();
                 services.AddTransient<ComptesViewModel>();
                 services.AddTransient<DroitsViewModel>();
+                // EF-12 : le ViewModel existe avant sa vue — l'écran se branchera
+                // par une NavigationItem, un DataTemplate et sa vue XAML.
+                services.AddTransient<ParametresPosteViewModel>();
                 services.AddSingleton<ShellViewModel>();
                 services.AddTransient<ConnectionConfigViewModel>();
 

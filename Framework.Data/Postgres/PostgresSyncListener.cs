@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Framework.Core.Sync;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -18,10 +19,19 @@ public sealed class PostgresSyncListener : ISyncNotificationService
     private static readonly TimeSpan BackoffInitial = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan BackoffMax = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Nom de canal : identifiant PostgreSQL, posé entre guillemets dans le LISTEN.
+    /// Le motif est une garde d'injection, pas une préférence de style — le canal
+    /// vient d'un champ libre de l'écran de paramétrage.
+    /// </summary>
+    private static readonly Regex MotifCanal = new("^[A-Za-z_][A-Za-z0-9_]{0,62}$", RegexOptions.Compiled);
+
     private readonly PostgresConnectionResolver _resolver;
     private readonly ILogger<PostgresSyncListener> _logger;
-    private readonly string _channel;
-    private readonly CancellationTokenSource _cts = new();
+    private readonly SemaphoreSlim _verrouCanal = new(1, 1);
+
+    private volatile string _channel;
+    private CancellationTokenSource _cts = new();
 
     private Task? _listenLoop;
     private volatile bool _isConnected;
@@ -29,6 +39,8 @@ public sealed class PostgresSyncListener : ISyncNotificationService
     public event EventHandler<SyncNotificationDto>? EntityChanged;
 
     public bool IsConnected => _isConnected;
+
+    public string Channel => _channel;
 
     public string ClientSyncId => PostgresConnectionResolver.ClientSyncId;
 
@@ -40,6 +52,49 @@ public sealed class PostgresSyncListener : ISyncNotificationService
         _resolver = resolver;
         _logger = logger;
         _channel = channel;
+    }
+
+    /// <summary>
+    /// Bascule du canal sans redémarrage du poste : l'écoute courante est arrêtée
+    /// (la boucle sort, la connexion se libère), le nouveau nom est pris, puis
+    /// l'écoute repart. Un seul changement à la fois.
+    /// </summary>
+    public async Task ChangerCanalAsync(string canal, CancellationToken cancellationToken = default)
+    {
+        var cible = canal?.Trim() ?? string.Empty;
+
+        if (!MotifCanal.IsMatch(cible))
+        {
+            throw new ArgumentException(
+                "Le canal doit commencer par une lettre ou un souligné et ne contenir "
+                + "que des lettres, des chiffres ou des soulignés (63 caractères au plus).",
+                nameof(canal));
+        }
+
+        if (string.Equals(cible, _channel, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await _verrouCanal.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await StopAsync(cancellationToken).ConfigureAwait(false);
+
+            // Le jeton précédent est mort : l'écoute repart sur un jeton neuf,
+            // sinon la nouvelle boucle sortirait à sa première vérification.
+            _cts.Dispose();
+            _cts = new CancellationTokenSource();
+            _channel = cible;
+
+            await StartAsync(cancellationToken).ConfigureAwait(false);
+            _logger.LogInformation("Canal de synchronisation changé à chaud : {Channel}", cible);
+        }
+        finally
+        {
+            _verrouCanal.Release();
+        }
     }
 
     public Task StartAsync(CancellationToken cancellationToken = default)
@@ -68,6 +123,9 @@ public sealed class PostgresSyncListener : ISyncNotificationService
             }
         }
 
+        // La boucle terminée doit être oubliée : StartAsync la croirait encore
+        // vivante et ne relancerait rien après un changement de canal.
+        _listenLoop = null;
         _isConnected = false;
     }
 

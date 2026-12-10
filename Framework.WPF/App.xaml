@@ -39,6 +39,10 @@
             <DataTemplate DataType="{x:Type vm:DroitsViewModel}">
                 <views:DroitsView />
             </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:ParametresPosteViewModel}">
+                <views:ParametresView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 
