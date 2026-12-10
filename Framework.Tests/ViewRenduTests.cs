@@ -13,6 +13,8 @@ using Framework.WPF.ViewModels;
 using Framework.WPF.Views;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Markup;
 using Xunit;
 
 namespace Framework.Tests;
@@ -320,16 +322,14 @@ public sealed class ViewRenduTests : IDisposable
                 try
                 {
                     // Le App.InitializeComponent() du poste ne peut pas servir ici :
-                    // ses URI de dictionnaires sont relatives, donc WPF les résout
-                    // contre l'assembly de lancement — Framework.Tests, pas la démo —
-                    // et Application.ResourceAssembly refuse d'être changée une fois
-                    // définie. On recompose donc les ressources du poste avec des URI
-                    // absolues ; les StaticResource que les vues exigent sont les mêmes.
-                    var assembly = typeof(App).Assembly.GetName().Name!;
+                    // la seconde instance d'Application est refusée par WPF. On
+                    // recompose donc les ressources du poste : les dictionnaires
+                    // WPF-UI se construisent en code, aucune URI d'assembly à viser.
                     var application = new Application();
 
-                    application.Resources.MergedDictionaries.Add(ressource(assembly, "Resources/Theme/Controls.xaml"));
-                    application.Resources.MergedDictionaries.Add(ressource(assembly, "Resources/Theme/Light.xaml"));
+                    application.Resources.MergedDictionaries.Add(
+                        new ThemesDictionary { Theme = ApplicationTheme.Light });
+                    application.Resources.MergedDictionaries.Add(new ControlsDictionary());
 
                     application.Resources.Add("BooleenVersVisibilite", new BooleenVersVisibilite());
                     application.Resources.Add("Initiales", new Initiales());
@@ -383,12 +383,6 @@ public sealed class ViewRenduTests : IDisposable
     private static Exception? EchecHote;
 
     /// <summary>Un dictionnaire de thème du poste, adressé par assembly explicite.</summary>
-    private static ResourceDictionary ressource(string assembly, string chemin)
-        => new()
-        {
-            Source = new Uri($"pack://application:,,,/{assembly};component/{chemin}", UriKind.Absolute),
-        };
-
     private sealed class FabriqueContexte : IDbContextFactory<FrameworkDbContext>
     {
         private readonly DbContextOptions<FrameworkDbContext> _options;

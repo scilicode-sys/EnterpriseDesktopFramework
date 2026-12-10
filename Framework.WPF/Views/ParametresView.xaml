@@ -1,50 +1,46 @@
 <UserControl x:Class="Framework.WPF.Views.ParametresView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             FontFamily="{DynamicResource Font.App}">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="760" HorizontalAlignment="Left">
 
-            <TextBlock Text="Paramétrage du poste" FontSize="18" FontWeight="SemiBold"
-                       Foreground="{DynamicResource Brush.Text}" />
+            <TextBlock Text="Paramétrage du poste" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
 
             <TextBlock FontSize="12" Margin="0,4,0,16" TextWrapping="Wrap"
-                       Foreground="{DynamicResource Brush.TextSecondaire}"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        Text="Réglages propres à ce poste : apparence, écoute des autres postes et licence. Rien n'est écrit dans la base." />
 
             <!-- ===================== APPARENCE ===================== -->
-            <Border Background="{DynamicResource Brush.Surface}"
-                    BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
-                    CornerRadius="8" Padding="18">
-
+            <ui:Card Padding="18">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="15"
-                                   Width="22" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Accente}" />
+                        <ui:FontIcon Glyph="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                     Width="22" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                         <TextBlock Text="Apparence" FontSize="15" FontWeight="SemiBold"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Text}" />
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                         <TextBlock Text="Thème actuel :" FontSize="12" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.TextSecondaire}" />
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{Binding ThemeActuel, Mode=OneWay}" FontSize="12"
                                    FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Text}" />
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </StackPanel>
 
-                    <Button Content="Basculer le thème clair / sombre"
-                            Command="{Binding BasculerThemeCommand}"
-                            Style="{StaticResource BoutonDiscret}"
-                            HorizontalAlignment="Left" Margin="0,8,0,0"
-                            IsEnabled="{Binding BoutonThemeActif}" />
+                    <ui:Button Appearance="Transparent" Content="Basculer le thème clair / sombre"
+                               Command="{Binding BasculerThemeCommand}"
+                               HorizontalAlignment="Left" Margin="0,8,0,0"
+                               IsEnabled="{Binding BoutonThemeActif}" />
 
                     <TextBlock Text="Couleur d'accent (hexadécimal, dièse compris)"
                                FontSize="12" Margin="0,14,0,4"
-                               Foreground="{DynamicResource Brush.TextSecondaire}" />
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -52,47 +48,43 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBox Grid.Column="0" Style="{StaticResource ChampTexte}"
-                                 Text="{Binding AccentHexa, UpdateSourceTrigger=PropertyChanged}" />
+                        <ui:TextBox Grid.Column="0"
+                                    Text="{Binding AccentHexa, UpdateSourceTrigger=PropertyChanged}" />
 
-                        <Button Grid.Column="1" Content="Appliquer l'accent"
-                                Command="{Binding AppliquerAccentCommand}"
-                                Style="{StaticResource BoutonPrimaire}"
-                                Margin="10,0,0,0"
-                                IsEnabled="{Binding BoutonAccentActif}" />
+                        <ui:Button Grid.Column="1" Appearance="Primary" Content="Appliquer l'accent"
+                                   Command="{Binding AppliquerAccentCommand}"
+                                   Margin="10,0,0,0"
+                                   IsEnabled="{Binding BoutonAccentActif}" />
                     </Grid>
                 </StackPanel>
-            </Border>
+            </ui:Card>
 
             <!-- ===================== SYNCHRONISATION ===================== -->
-            <Border Background="{DynamicResource Brush.Surface}"
-                    BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
-                    CornerRadius="8" Padding="18" Margin="0,16,0,0">
-
+            <ui:Card Padding="18" Margin="0,16,0,0">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="15"
-                                   Width="22" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Accente}" />
+                        <ui:FontIcon Glyph="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                     Width="22" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                         <TextBlock Text="Synchronisation" FontSize="15" FontWeight="SemiBold"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Text}" />
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </StackPanel>
 
                     <TextBlock FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Brush.TextSecondaire}"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Le canal est le nom que tous les postes écoutent pour se prévenir d'une écriture. Changez-le seulement si votre installateur vous donne un autre nom." />
 
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <TextBlock Text="Canal écouté :" FontSize="12" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.TextSecondaire}" />
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{Binding CanalSynchronisation, Mode=OneWay}" FontSize="12"
                                    FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Text}" />
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </StackPanel>
 
                     <TextBlock Text="Nouveau canal" FontSize="12" Margin="0,14,0,4"
-                               Foreground="{DynamicResource Brush.TextSecondaire}" />
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -100,52 +92,47 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBox Grid.Column="0" Style="{StaticResource ChampTexte}"
-                                 Text="{Binding CanalSaisi, UpdateSourceTrigger=PropertyChanged}" />
+                        <ui:TextBox Grid.Column="0"
+                                    Text="{Binding CanalSaisi, UpdateSourceTrigger=PropertyChanged}" />
 
-                        <Button Grid.Column="1" Content="Appliquer le canal"
-                                Command="{Binding ChangerCanalCommand}"
-                                Style="{StaticResource BoutonDiscret}"
-                                Margin="10,0,0,0"
-                                IsEnabled="{Binding BoutonCanalActif}" />
+                        <ui:Button Grid.Column="1" Appearance="Transparent" Content="Appliquer le canal"
+                                   Command="{Binding ChangerCanalCommand}"
+                                   Margin="10,0,0,0"
+                                   IsEnabled="{Binding BoutonCanalActif}" />
                     </Grid>
 
                     <TextBlock FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Brush.TextSecondaire}"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Le changement prend effet tout de suite, sans redémarrer le poste." />
                 </StackPanel>
-            </Border>
+            </ui:Card>
 
             <!-- ===================== LICENCE ===================== -->
-            <Border Background="{DynamicResource Brush.Surface}"
-                    BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
-                    CornerRadius="8" Padding="18" Margin="0,16,0,0">
-
+            <ui:Card Padding="18" Margin="0,16,0,0">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="15"
-                                   Width="22" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Accente}" />
+                        <ui:FontIcon Glyph="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                     Width="22" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                         <TextBlock Text="Licence de ce poste" FontSize="15" FontWeight="SemiBold"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Text}" />
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </StackPanel>
 
                     <TextBlock Text="{Binding StatutLicence, Mode=OneWay}" FontSize="13"
                                FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Brush.Text}" />
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
 
                     <TextBlock Text="{Binding DetailLicence, Mode=OneWay}" FontSize="12"
                                Margin="0,4,0,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Brush.TextSecondaire}"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Visibility="{Binding DetailLicence, Converter={StaticResource TexteVersVisibilite}}" />
 
                     <TextBlock Text="Empreinte de ce poste (à transmettre à l'éditeur)"
                                FontSize="12" Margin="0,14,0,4"
-                               Foreground="{DynamicResource Brush.TextSecondaire}" />
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
-                    <TextBox Style="{StaticResource ChampTexte}" IsReadOnly="True"
-                             Text="{Binding EmpreintePoste, Mode=OneWay}" />
+                    <ui:TextBox IsReadOnly="True" Text="{Binding EmpreintePoste, Mode=OneWay}" />
 
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions>
@@ -155,48 +142,41 @@
 
                         <StackPanel Grid.Column="0" Margin="0,0,8,0">
                             <TextBlock Text="Client" FontSize="12" Margin="0,0,0,4"
-                                       Foreground="{DynamicResource Brush.TextSecondaire}" />
-                            <TextBox Style="{StaticResource ChampTexte}"
-                                     Text="{Binding ClientLicence, UpdateSourceTrigger=PropertyChanged}" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ui:TextBox Text="{Binding ClientLicence, UpdateSourceTrigger=PropertyChanged}" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Margin="8,0,0,0">
                             <TextBlock Text="Code d'activation" FontSize="12" Margin="0,0,0,4"
-                                       Foreground="{DynamicResource Brush.TextSecondaire}" />
-                            <TextBox Style="{StaticResource ChampTexte}"
-                                     Text="{Binding CodeActivation, UpdateSourceTrigger=PropertyChanged}" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ui:TextBox Text="{Binding CodeActivation, UpdateSourceTrigger=PropertyChanged}" />
                         </StackPanel>
                     </Grid>
 
-                    <Button Content="Activer la licence"
-                            Command="{Binding ActiverLicenceCommand}"
-                            Style="{StaticResource BoutonPrimaire}"
-                            HorizontalAlignment="Left" Margin="0,14,0,0"
-                            IsEnabled="{Binding BoutonLicenceActif}" />
+                    <ui:Button Appearance="Primary" Content="Activer la licence"
+                               Command="{Binding ActiverLicenceCommand}"
+                               HorizontalAlignment="Left" Margin="0,14,0,0"
+                               IsEnabled="{Binding BoutonLicenceActif}" />
 
-                    <Button Content="Retirer la licence de ce poste"
-                            Command="{Binding RetirerLicenceCommand}"
-                            Style="{StaticResource BoutonDiscret}"
-                            Foreground="{DynamicResource Brush.Danger}"
-                            HorizontalAlignment="Left" Margin="0,6,0,0"
-                            IsEnabled="{Binding BoutonRetirerActif}" />
+                    <ui:Button Appearance="Transparent" Content="Retirer la licence de ce poste"
+                               Command="{Binding RetirerLicenceCommand}"
+                               HorizontalAlignment="Left" Margin="0,6,0,0"
+                               IsEnabled="{Binding BoutonRetirerActif}" />
                 </StackPanel>
-            </Border>
+            </ui:Card>
 
             <!-- ===================== ÉTAT ===================== -->
-            <TextBlock Text="{Binding MessageErreur}"
-                       Foreground="{DynamicResource Brush.Danger}"
-                       FontSize="12" TextWrapping="Wrap" Margin="0,16,0,0"
-                       Visibility="{Binding MessageErreur, Converter={StaticResource TexteVersVisibilite}}" />
+            <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Margin="0,16,0,0"
+                        Message="{Binding MessageErreur}"
+                        Visibility="{Binding MessageErreur, Converter={StaticResource TexteVersVisibilite}}" />
 
             <TextBlock Text="{Binding Etat, Mode=OneWay}"
                        FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Foreground="{DynamicResource Brush.TextSecondaire}" />
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
-            <Button Content="Recharger les réglages"
-                    Command="{Binding RechargerCommand}"
-                    Style="{StaticResource BoutonDiscret}"
-                    HorizontalAlignment="Left" Margin="0,6,0,0" />
+            <ui:Button Appearance="Transparent" Content="Recharger les réglages"
+                       Command="{Binding RechargerCommand}"
+                       HorizontalAlignment="Left" Margin="0,6,0,0" />
 
         </StackPanel>
     </ScrollViewer>

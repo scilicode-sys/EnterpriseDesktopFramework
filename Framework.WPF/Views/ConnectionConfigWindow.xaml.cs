@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using Framework.WPF.ViewModels;
+using Wpf.Ui.Controls;
 
 namespace Framework.WPF.Views;
 
@@ -10,7 +11,7 @@ namespace Framework.WPF.Views;
 /// PasswordBox le pousse dans le ViewModel à chaque frappe. La fenêtre se ferme
 /// d'elle-même dès que l'enregistrement a réussi.
 /// </summary>
-public partial class ConnectionConfigWindow : Window
+public partial class ConnectionConfigWindow : FluentWindow
 {
     private readonly ConnectionConfigViewModel _configuration;
 

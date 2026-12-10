@@ -1,102 +1,100 @@
-<Window x:Class="Framework.WPF.Views.ConnectionConfigWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Configuration réseau — base de données"
-        Width="480" Height="640"
-        ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen"
-        FontFamily="{DynamicResource Font.App}"
-        Background="{DynamicResource Brush.Window}">
+<ui:FluentWindow x:Class="Framework.WPF.Views.ConnectionConfigWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Configuration réseau — base de données"
+                 Width="500" Height="700"
+                 ResizeMode="NoResize"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Default"
+                 WindowStartupLocation="CenterScreen">
 
-    <Grid VerticalAlignment="Center" Margin="32,0">
-        <Border Background="{DynamicResource Brush.Surface}"
-                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
-                CornerRadius="10" Padding="24">
+    <Grid>
+        <ui:TitleBar Title="Configuration réseau — base de données"
+                     ShowMaximize="False" ShowMinimize="False" />
 
-            <StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,32,0,0">
+            <ui:Card Margin="28,20,28,24" Padding="24">
+                <StackPanel>
 
-                <Border Background="{DynamicResource Brush.Accente}" CornerRadius="8"
-                        Width="40" Height="40" HorizontalAlignment="Left">
-                    <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets"
-                               Foreground="{DynamicResource Brush.TexteSurAccente}"
-                               FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                    <Border Width="40" Height="40" CornerRadius="8"
+                            HorizontalAlignment="Left"
+                            Background="{DynamicResource AccentTextFillColorPrimaryBrush}">
+                        <ui:FontIcon Glyph="&#xE968;" FontFamily="Segoe MDL2 Assets"
+                                     FontSize="18"
+                                     Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
 
-                <TextBlock Text="Connexion PostgreSQL"
-                           FontSize="18" FontWeight="SemiBold" Margin="0,14,0,2"
-                           Foreground="{DynamicResource Brush.Text}" />
+                    <TextBlock Text="Connexion PostgreSQL"
+                               FontSize="18" FontWeight="SemiBold" Margin="0,14,0,2"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
 
-                <TextBlock Text="Serveur, base et compte de ce poste. Les réglages sont testés avant d'être enregistrés."
-                           FontSize="12" Margin="0,0,0,16" TextWrapping="Wrap"
-                           Foreground="{DynamicResource Brush.TextSecondaire}" />
+                    <TextBlock Text="Serveur, base et compte de ce poste. Les réglages sont testés avant d'être enregistrés."
+                               FontSize="12" Margin="0,0,0,16" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="110" />
-                    </Grid.ColumnDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="Serveur" FontSize="12" Margin="0,0,0,4"
-                                   Foreground="{DynamicResource Brush.TextSecondaire}" />
-                        <TextBox Style="{StaticResource ChampTexte}"
-                                 Text="{Binding Hote, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <TextBlock Text="Serveur" FontSize="12" Margin="0,0,0,4"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ui:TextBox PlaceholderText="hôte ou adresse IP"
+                                        Text="{Binding Hote, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
 
-                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                        <TextBlock Text="Port" FontSize="12" Margin="0,0,0,4"
-                                   Foreground="{DynamicResource Brush.TextSecondaire}" />
-                        <TextBox Style="{StaticResource ChampTexte}"
-                                 Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-                </Grid>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Port" FontSize="12" Margin="0,0,0,4"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ui:TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
 
-                <TextBlock Text="Nom de la base" FontSize="12" Margin="0,0,0,4"
-                           Foreground="{DynamicResource Brush.TextSecondaire}" />
-                <TextBox Style="{StaticResource ChampTexte}"
-                         Text="{Binding Base, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Nom de la base" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox Text="{Binding Base, UpdateSourceTrigger=PropertyChanged}" />
 
-                <TextBlock Text="Utilisateur" FontSize="12" Margin="0,12,0,4"
-                           Foreground="{DynamicResource Brush.TextSecondaire}" />
-                <TextBox Style="{StaticResource ChampTexte}"
-                         Text="{Binding Utilisateur, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Utilisateur" FontSize="12" Margin="0,12,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox Text="{Binding Utilisateur, UpdateSourceTrigger=PropertyChanged}" />
 
-                <TextBlock Text="Mot de passe" FontSize="12" Margin="0,12,0,4"
-                           Foreground="{DynamicResource Brush.TextSecondaire}" />
-                <PasswordBox x:Name="ZoneMotDePasse"
-                             Background="{DynamicResource Brush.Surface}"
-                             Foreground="{DynamicResource Brush.Text}"
-                             BorderBrush="{DynamicResource Brush.Border}"
-                             BorderThickness="1" Padding="8,6" FontSize="13" />
+                    <TextBlock Text="Mot de passe" FontSize="12" Margin="0,12,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:PasswordBox x:Name="ZoneMotDePasse" RevealButtonEnabled="True" />
 
-                <CheckBox Content="Connexion chiffrée (SSL)" Margin="0,12,0,0"
-                          IsChecked="{Binding SslRequis}"
-                          Foreground="{DynamicResource Brush.Text}" />
+                    <CheckBox Content="Connexion chiffrée (SSL)" Margin="0,14,0,0"
+                              IsChecked="{Binding SslRequis}" />
 
-                <TextBlock Text="{Binding MessageResultat}"
-                           FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ResultatPositif}" Value="True">
-                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Succes}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                    <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Margin="0,14,0,0"
+                                Message="{Binding MessageResultat}"
+                                Visibility="{Binding MessageResultat, Converter={StaticResource TexteVersVisibilite}}">
+                        <ui:InfoBar.Style>
+                            <Style TargetType="ui:InfoBar">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ResultatPositif}" Value="True">
+                                        <Setter Property="Severity" Value="Success" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:InfoBar.Style>
+                    </ui:InfoBar>
 
-                <Button Content="Tester la connexion" Command="{Binding TesterCommand}"
-                        Style="{StaticResource BoutonDiscret}"
-                        Margin="0,16,0,0"
-                        IsEnabled="{Binding EstOccupe, Converter={StaticResource InverseBooleen}}" />
+                    <ui:Button Appearance="Transparent" Content="Tester la connexion"
+                               Command="{Binding TesterCommand}"
+                               HorizontalAlignment="Stretch" Margin="0,16,0,0"
+                               IsEnabled="{Binding EstOccupe, Converter={StaticResource InverseBooleen}}" />
 
-                <Button Content="Enregistrer et fermer" Command="{Binding EnregistrerCommand}"
-                        Style="{StaticResource BoutonPrimaire}"
-                        Margin="0,10,0,0"
-                        IsEnabled="{Binding EstOccupe, Converter={StaticResource InverseBooleen}}" />
-            </StackPanel>
-        </Border>
+                    <ui:Button Appearance="Primary" Content="Enregistrer et fermer"
+                               Command="{Binding EnregistrerCommand}"
+                               HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                               IsEnabled="{Binding EstOccupe, Converter={StaticResource InverseBooleen}}" />
+                </StackPanel>
+            </ui:Card>
+        </ScrollViewer>
     </Grid>
-</Window>
+</ui:FluentWindow>

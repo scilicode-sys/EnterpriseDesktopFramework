@@ -1,6 +1,6 @@
 using System.Windows;
-using System.Windows.Controls;
 using Framework.WPF.ViewModels;
+using Wpf.Ui.Controls;
 
 namespace Framework.WPF.Views;
 
@@ -8,7 +8,7 @@ namespace Framework.WPF.Views;
 /// Fenêtre de connexion. Le mot de passe ne se lie jamais : la PasswordBox
 /// le pousse dans le ViewModel à chaque frappe (choix délibéré, pas une omission).
 /// </summary>
-public partial class LoginWindow : Window
+public partial class LoginWindow : FluentWindow
 {
     private readonly LoginViewModel _connexion;
 

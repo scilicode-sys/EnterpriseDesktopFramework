@@ -13,15 +13,12 @@ using Framework.WPF.Services;
 namespace Framework.WPF.ViewModels;
 
 /// <summary>
-/// ViewModel du shell : barre latérale (rétractable), thème, session,
-/// état de la synchronisation inter-postes. C'est le seul ViewModel
+/// ViewModel du shell : entrées du menu latéral (filtrées par droits), thème,
+/// session, état de la synchronisation inter-postes. C'est le seul ViewModel
 /// singleton — les écrans restent transitoires.
 /// </summary>
 public partial class ShellViewModel : ObservableObject, IRecipient<ExternalEntityChangedMessage>
 {
-    private const double LargeurDepliee = 230;
-    private const double LargeurRepliee = 56;
-
     private readonly INavigationService _navigation;
     private readonly IThemeService _theme;
     private readonly IAuthService _auth;
@@ -36,11 +33,9 @@ public partial class ShellViewModel : ObservableObject, IRecipient<ExternalEntit
     [ObservableProperty]
     private NavigationItem? _itemSelectionne;
 
+    /// <summary>État du volet du menu latéral : relié à IsPaneOpen du NavigationView.</summary>
     [ObservableProperty]
     private bool _sidebarDepliee = true;
-
-    [ObservableProperty]
-    private double _largeurSidebar = LargeurDepliee;
 
     [ObservableProperty]
     private object? _viewModelCourant;
@@ -127,13 +122,6 @@ public partial class ShellViewModel : ObservableObject, IRecipient<ExternalEntit
         {
             _navigation.NavigateTo(value.Cible);
         }
-    }
-
-    [RelayCommand]
-    private void BasculerSidebar()
-    {
-        SidebarDepliee = !SidebarDepliee;
-        LargeurSidebar = SidebarDepliee ? LargeurDepliee : LargeurRepliee;
     }
 
     [RelayCommand]

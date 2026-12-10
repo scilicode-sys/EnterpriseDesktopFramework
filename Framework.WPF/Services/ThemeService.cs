@@ -4,14 +4,16 @@ using System.Windows.Media;
 using Framework.Core.Settings;
 using Framework.Core.Theming;
 using Microsoft.Extensions.Logging;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
 
 namespace Framework.WPF.Services;
 
 /// <summary>
-/// Thème appliqué à chaud : les deux palettes sont des dictionnaires fusionnés
-/// de l'application, remplacés l'un par l'autre sans redessin des fenêtres
-/// (toute consommation est en DynamicResource). L'accent est posé en clé directe
-/// au niveau application : il gagne sur le dictionnaire de palette et survit à ses swaps.
+/// Thème appliqué à chaud par WPF-UI : <see cref="ApplicationThemeManager"/>
+/// remplace la palette Fluent, <see cref="ApplicationAccentColorManager"/>
+/// pose la couleur d'accent. Les deux sont persistés dans les réglages du poste,
+/// donc relus au démarrage.
 /// </summary>
 public sealed class ThemeService : IThemeService
 {
@@ -19,9 +21,6 @@ public sealed class ThemeService : IThemeService
     public const string CleCouleurAccente = "Theme.AccenteColor";
 
     public const string AccenteParDefaut = "#0E9384";
-
-    private static readonly Uri UriClair = new("/Resources/Theme/Light.xaml", UriKind.Relative);
-    private static readonly Uri UriSombre = new("/Resources/Theme/Dark.xaml", UriKind.Relative);
 
     private readonly ISettingsService _settings;
     private readonly ILogger<ThemeService> _logger;
@@ -50,6 +49,7 @@ public sealed class ThemeService : IThemeService
     public void SetTheme(AppTheme theme)
     {
         AppliquerTheme(theme, enregistrer: true);
+        AppliquerAccente();
     }
 
     public void ToggleTheme()
@@ -64,26 +64,10 @@ public sealed class ThemeService : IThemeService
 
     private void AppliquerTheme(AppTheme theme, bool enregistrer)
     {
-        var ressources = Application.Current.Resources;
-        var cible = theme == AppTheme.Dark ? UriSombre : UriClair;
-
-        var dictionnaireCourant = trouverDictionnaireDePalette(ressources);
-        var nouveau = new ResourceDictionary { Source = cible };
-
-        if (dictionnaireCourant is null)
-        {
-            ressources.MergedDictionaries.Add(nouveau);
-        }
-        else
-        {
-            ressources.MergedDictionaries[ressources.MergedDictionaries.IndexOf(dictionnaireCourant)] = nouveau;
-        }
-
         CurrentTheme = theme;
 
-        // L'accent direct au niveau application a été posé avant ce swap :
-        // le re-poser garantit qu'il reste au-dessus de la nouvelle palette.
-        AppliquerAccente();
+        // Le second argument applique aussi le fond « Mica » des fenêtres Fluent.
+        ApplicationThemeManager.Apply(ThemeWpfUi(theme), WindowBackdropType.Mica, updateAccent: false);
 
         if (enregistrer)
         {
@@ -96,33 +80,34 @@ public sealed class ThemeService : IThemeService
 
     private void AppliquerAccente()
     {
+        var couleur = lireCouleur(AccentColor) ?? lireCouleur(AccenteParDefaut);
+
+        if (couleur is null)
+        {
+            return;
+        }
+
+        if (Application.Current?.Resources is null)
+        {
+            return;
+        }
+
+        ApplicationAccentColorManager.Apply(couleur.Value, ThemeWpfUi(CurrentTheme), systemGlassColor: true);
+    }
+
+    private Color? lireCouleur(string hexadecimal)
+    {
         try
         {
-            var couleur = (Color)ColorConverter.ConvertFromString(AccentColor);
-            var brosse = new SolidColorBrush(couleur);
-            brosse.Freeze();
-            Application.Current.Resources["Brush.Accente"] = brosse;
+            return (Color)ColorConverter.ConvertFromString(hexadecimal);
         }
         catch (FormatException)
         {
-            _logger.LogWarning("Couleur d'accent illisible ({Accent}) : accent par défaut rendu.", AccentColor);
-            Application.Current.Resources["Brush.Accente"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(AccenteParDefaut));
+            _logger.LogWarning("Couleur d'accent illisible ({Accent}) : accent par défaut rendu.", hexadecimal);
+            return null;
         }
     }
 
-    private static ResourceDictionary? trouverDictionnaireDePalette(ResourceDictionary ressources)
-    {
-        foreach (var dictionnaire in ressources.MergedDictionaries)
-        {
-            var source = dictionnaire.Source?.OriginalString;
-
-            if (source is not null && source.Contains("/Resources/Theme/", StringComparison.Ordinal)
-                && !source.Contains("Controls", StringComparison.Ordinal))
-            {
-                return dictionnaire;
-            }
-        }
-
-        return null;
-    }
+    private static ApplicationTheme ThemeWpfUi(AppTheme theme)
+        => theme == AppTheme.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
 }
