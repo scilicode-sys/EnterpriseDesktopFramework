@@ -8,6 +8,7 @@ using Framework.Core.Sync;
 using Framework.Core.Theming;
 using Framework.WPF.Messages;
 using Framework.WPF.Models;
+using Framework.WPF.Navigation;
 using Framework.WPF.Services;
 
 namespace Framework.WPF.ViewModels;
@@ -69,17 +70,12 @@ public partial class ShellViewModel : ObservableObject, IRecipient<ExternalEntit
         _auth = auth;
         _autorisation = autorisation;
 
-        _tousLesItems = new[]
-        {
-            new NavigationItem("Tableau de bord", "", typeof(DashboardViewModel)),
-            new NavigationItem("Exemples", "", typeof(ExempleViewModel), Droits.ExemplesConsulter),
-            new NavigationItem("Comptes", "", typeof(ComptesViewModel), Droits.ComptesConsulter),
-            new NavigationItem("Rôles et permissions", "", typeof(DroitsViewModel), Droits.DroitsConsulter),
-
-            // EF-12 : réglages du poste. Un rôle qui ne tient que « parametres.consulter »
-            // ouvre l'écran en lecture ; les boutons restent grisés par leurs droits.
-            new NavigationItem("Paramétrage", "\uE713", typeof(ParametresPosteViewModel), Droits.ParametresConsulter),
-        };
+        // La barre latérale ne recopie plus la liste : elle lit le registre des
+        // écrans, comme la DI et les DataTemplate. Une ligne à ajouter, pas quatre.
+        _tousLesItems = Ecrans.Tous
+            .Select(ecran => new NavigationItem(
+                ecran.Libelle, ecran.Glyphe, ecran.ViewModelType, ecran.DroitRequis))
+            .ToArray();
 
         _navigation.CurrentViewModelChanged += (_, type) =>
         {

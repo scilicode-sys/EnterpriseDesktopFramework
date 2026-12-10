@@ -3,6 +3,7 @@ using Framework.Core.Notifications;
 using Framework.Core.Rbac;
 using Framework.Core.Theming;
 using Framework.Core.Time;
+using Framework.WPF.Navigation;
 using Framework.WPF.Services;
 using Framework.WPF.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,8 @@ namespace Framework.Tests;
 /// La barre latérale est la seule interface de navigation du shell : elle doit
 /// se rouvrir et se refermer avec la session, sans redémarrage — le shell est
 /// singleton, un poste qui change de personne ne doit pas garder les écrans
-/// écrits de la précédente.
+/// écrits de la précédente. Les attendus viennent du registre <see cref="Ecrans"/>,
+/// jamais d'une liste recopiée ici : retirer un écran du produit ne casse pas ces tests.
 /// </summary>
 public class ShellViewModelTests
 {
@@ -34,9 +36,12 @@ public class ShellViewModelTests
         services.AddSingleton<IAuthService>(session);
         services.AddSingleton<IAutorisationService>(autorisation);
         services.AddSingleton<IAlertService, AlertesSilencieuses>();
-        services.AddTransient<DashboardViewModel>();
-        services.AddTransient<DroitsViewModel>();
-        services.AddTransient<ExempleViewModel>();
+
+        // Mêmes ViewModels que la composition root : une ligne par écran du registre.
+        foreach (var ecran in Ecrans.Tous)
+        {
+            services.AddTransient(ecran.ViewModelType);
+        }
 
         var provider = services.BuildServiceProvider();
         var navigation = new NavigationService(provider);
@@ -45,12 +50,20 @@ public class ShellViewModelTests
         return (shell, session, navigation);
     }
 
+    private static string[] libellesDe(Func<string, bool> accordee)
+        => Ecrans.Tous
+            .Where(ecran => ecran.DroitRequis is null || accordee(ecran.DroitRequis))
+            .Select(ecran => ecran.Libelle)
+            .ToArray();
+
     [Fact]
-    public void HorsSession_SeulLeTableauDeBordEstProposé()
+    public void HorsSession_SeulsLesEcransSansDroitSontProposés()
     {
         var (shell, _, _) = creer();
 
-        Assert.Equal(new[] { "Tableau de bord" }, shell.Items.Select(i => i.Libelle).ToArray());
+        Assert.Equal(
+            new[] { "Tableau de bord" },
+            shell.Items.Select(i => i.Libelle).ToArray());
         Assert.Equal("(hors session)", shell.NomUtilisateur);
         Assert.Empty(shell.RoleUtilisateur);
         Assert.Equal(TableauDeBord, shell.ItemSelectionne!.Cible);
@@ -64,23 +77,25 @@ public class ShellViewModelTests
         session.SeConnecter(MatriceParDefaut.Administrateur);
 
         Assert.Equal(
-            new[] { "Tableau de bord", "Exemples", "Comptes", "Rôles et permissions", "Paramétrage" },
+            Ecrans.Tous.Select(ecran => ecran.Libelle).ToArray(),
             shell.Items.Select(i => i.Libelle).ToArray());
         Assert.Equal("Agent Test", shell.NomUtilisateur);
         Assert.Equal(MatriceParDefaut.Administrateur, shell.RoleUtilisateur);
     }
 
     [Fact]
-    public void Utilisateur_CinqÉcransAussiCarIlHériteDeLecteur()
+    public void Utilisateur_VoitLesÉcransQueSaMatriceAccorde()
     {
         var (shell, session, _) = creer();
 
         session.SeConnecter(MatriceParDefaut.Utilisateur);
 
-        // Utilisateur tient exemples.consulter, comptes.consulter, parametres.consulter
-        // et, par héritage de Lecteur, droits.consulter. Il voit l'écran Comptes
-        // sans pouvoir y écrire.
-        Assert.Equal(5, shell.Items.Count);
+        // Utilisateur tient comptes.consulter et, par héritage de Lecteur,
+        // droits.consulter : il voit Comptes sans pouvoir y écrire.
+        var grille = MatriceParDefaut.Creer();
+        Assert.Equal(
+            libellesDe(droit => grille.EstAccordee(MatriceParDefaut.Utilisateur, droit)),
+            shell.Items.Select(i => i.Libelle).ToArray());
         Assert.Contains(shell.Items, i => i.Cible == typeof(ComptesViewModel));
     }
 
@@ -93,13 +108,15 @@ public class ShellViewModelTests
 
         // comptes.consulter n'est accordé qu'à Utilisateur et Administrateur :
         // l'entrée doit disparaître, pas s'afficher grise ni vide.
-        Assert.DoesNotContain(shell.Items, i => i.Cible == typeof(ComptesViewModel));
-        Assert.Equal(new[] { "Tableau de bord", "Exemples", "Rôles et permissions" },
+        var grille = MatriceParDefaut.Creer();
+        Assert.Equal(
+            libellesDe(droit => grille.EstAccordee(MatriceParDefaut.Lecteur, droit)),
             shell.Items.Select(i => i.Libelle).ToArray());
+        Assert.DoesNotContain(shell.Items, i => i.Cible == typeof(ComptesViewModel));
     }
 
     [Fact]
-    public void RôleDuProduit_SansDroitExemples_LentréeDisparaît()
+    public void RôleDuProduit_SansDroitÉcrans_LesEntréesDisparaissent()
     {
         var grille = new MatriceRoles(new[]
         {
@@ -110,19 +127,25 @@ public class ShellViewModelTests
         var (shell, session, _) = creer(grille);
         session.SeConnecter("Accueil");
 
-        Assert.Equal(new[] { "Tableau de bord", "Rôles et permissions" }, shell.Items.Select(i => i.Libelle).ToArray());
-        Assert.DoesNotContain(shell.Items, i => i.Cible == typeof(ExempleViewModel));
+        Assert.Equal(
+            new[] { "Tableau de bord", "Rôles et permissions" },
+            shell.Items.Select(i => i.Libelle).ToArray());
+        Assert.DoesNotContain(shell.Items, i => i.Cible == typeof(ComptesViewModel));
     }
 
     [Fact]
-    public void Réflexe_DroitSurUnItemEstCeluiDeLaMatricePasDuLibellé()
+    public void Réflexe_LeDroitDUnItemVientDuRegistre()
     {
         var (shell, _, _) = creer(role: MatriceParDefaut.Administrateur);
 
         Assert.Null(shell.Items.Single(i => i.Libelle == "Tableau de bord").PermissionRequise);
-        Assert.Equal(Droits.ExemplesConsulter, shell.Items.Single(i => i.Libelle == "Exemples").PermissionRequise);
-        Assert.Equal(Droits.ComptesConsulter, shell.Items.Single(i => i.Libelle == "Comptes").PermissionRequise);
-        Assert.Equal(Droits.DroitsConsulter, shell.Items.Single(i => i.Libelle == "Rôles et permissions").PermissionRequise);
+
+        foreach (var ecran in Ecrans.Tous.Where(e => e.DroitRequis is not null))
+        {
+            Assert.Equal(
+                ecran.DroitRequis,
+                shell.Items.Single(i => i.Cible == ecran.ViewModelType).PermissionRequise);
+        }
     }
 
     [Fact]
@@ -137,14 +160,14 @@ public class ShellViewModelTests
         var (shell, session, navigation) = creer(grille);
         session.SeConnecter(MatriceParDefaut.Administrateur);
 
-        Naviguer(shell, typeof(ExempleViewModel));
-        Assert.Equal(typeof(ExempleViewModel), navigation.CurrentViewModelType);
+        Naviguer(shell, typeof(ComptesViewModel));
+        Assert.Equal(typeof(ComptesViewModel), navigation.CurrentViewModelType);
 
         // Support qui reprend la main sur un poste laissé ouvert : le poste
         // redevient celui du rôle, l'écran interdit est rendu.
         session.SeConnecter("Accueil");
 
-        Assert.DoesNotContain(shell.Items, i => i.Cible == typeof(ExempleViewModel));
+        Assert.DoesNotContain(shell.Items, i => i.Cible == typeof(ComptesViewModel));
         Assert.Equal(TableauDeBord, navigation.CurrentViewModelType);
         Assert.Equal("Tableau de bord", shell.TitreCourant);
     }

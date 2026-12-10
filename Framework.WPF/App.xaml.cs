@@ -13,6 +13,7 @@ using Framework.Core.Theming;
 using Framework.Data.Extensions;
 using Framework.Data.Postgres;
 using Framework.WPF.Messages;
+using Framework.WPF.Navigation;
 using Framework.WPF.Services;
 using Framework.WPF.ViewModels;
 using Framework.WPF.Views;
@@ -45,6 +46,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Un DataTemplate implicite par écran déclaré : le ContentControl du
+        // shell résout la vue tout seul, App.xaml n'a plus à les recopier.
+        EnregistrerTemplates();
+
         // Velopack exige d'être la toute première instruction exécutée du poste.
         VelopackUpdateService.DemarrerTantQuePointDentree();
 
@@ -76,13 +81,14 @@ public partial class App : Application
                 services.AddSingleton<IAutorisationService, AutorisationService>();
 
                 services.AddTransient<LoginViewModel>();
-                services.AddTransient<DashboardViewModel>();
-                services.AddTransient<ExempleViewModel>();
-                services.AddTransient<ComptesViewModel>();
-                services.AddTransient<DroitsViewModel>();
-                // EF-12 : le ViewModel existe avant sa vue — l'écran se branchera
-                // par une NavigationItem, un DataTemplate et sa vue XAML.
-                services.AddTransient<ParametresPosteViewModel>();
+
+                // Un écran = une ligne dans le registre. La DI et la barre latérale
+                // suivent sans qu'on touche à cette composition root.
+                foreach (var ecran in Ecrans.Tous)
+                {
+                    services.AddTransient(ecran.ViewModelType);
+                }
+
                 services.AddSingleton<ShellViewModel>();
                 services.AddTransient<ConnectionConfigViewModel>();
 
@@ -109,6 +115,23 @@ public partial class App : Application
         await _sync.StartAsync();
 
         OuvrirConnexion();
+    }
+
+    /// <summary>
+    /// Installe un template ViewModel → vue par écran du registre. L'ordre suit
+    /// <see cref="Ecrans.Tous"/> ; un type déjà déclaré dans App.xaml serait en
+    /// double, c'est pourquoi les templates ont quitté le XAML.
+    /// </summary>
+    private void EnregistrerTemplates()
+    {
+        foreach (var ecran in Ecrans.Tous)
+        {
+            Resources[ecran.ViewModelType] = new DataTemplate
+            {
+                DataType = ecran.ViewModelType,
+                VisualTree = new System.Windows.FrameworkElementFactory(ecran.Vue),
+            };
+        }
     }
 
     /// <summary>Fenêtre de connexion (premier écran, ou retour après fermeture de session).</summary>
