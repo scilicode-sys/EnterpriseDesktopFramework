@@ -30,6 +30,9 @@ public static class MatriceParDefaut
             Droits.RapportsConsulter,
             Droits.RapportsGenerer,
             Droits.ComptesConsulter,
+            // L'export suit le droit de consultation (« comptes.consulter » →
+            // « comptes.exporter ») : sans cette ligne, le bouton resterait grisé.
+            Droits.ComptesExporter,
             Droits.ParametresConsulter,
         }, new[] { Lecteur })
         {

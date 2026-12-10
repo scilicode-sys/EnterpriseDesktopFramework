@@ -1,6 +1,8 @@
 using Framework.Core.Data;
 using Framework.Core.Notifications;
 using Framework.Core.Rbac;
+using Framework.WPF.Controls;
+using Framework.Core.Rbac;
 using Framework.Core.Sync;
 using Framework.Data;
 using Framework.Data.Entities;
@@ -41,13 +43,19 @@ public sealed class CrudViewModelBaseTests : IDisposable
 
     public void Dispose() => _portes.Dispose();
 
-    private ComptesViewModel creerEcran()
-        => new(
+    private ComptesViewModel creerEcran(string role = MatriceParDefaut.Administrateur)
+    {
+        var session = role == _session.CurrentUser?.Role
+            ? _session
+            : new FakeSession(role);
+
+        return new(
             _portes.GetRequiredService<IServiceScopeFactory>(),
             _portes.GetRequiredService<IAlertService>(),
-            new AutorisationService(_session, _matrice),
-            _session,
+            new AutorisationService(session, _matrice),
+            session,
             _matrice);
+    }
 
     private async Task semerAsync(int nombre)
     {
@@ -186,6 +194,64 @@ public sealed class CrudViewModelBaseTests : IDisposable
 
         Assert.Equal(6, ecran.Total);
         Assert.Contains("autre poste", ecran.Etat, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DroitExporter_DeduitDuDroitDeConsultation()
+    {
+        var ecran = creerEcran(MatriceParDefaut.Administrateur);
+
+        Assert.Equal(Droits.ComptesExporter, ecran.DroitExporter);
+        Assert.True(ecran.PeutExporter);
+    }
+
+    [Fact]
+    public void DroitExporter_LecteurNePeutPasExporter()
+    {
+        var ecran = creerEcran(MatriceParDefaut.Lecteur);
+
+        Assert.Equal(Droits.ComptesExporter, ecran.DroitExporter);
+        Assert.False(ecran.PeutExporter);
+    }
+
+    [Fact]
+    public async Task ConstruireExport_LitToutesLesLignesPasSeulementLaPage()
+    {
+        await semerAsync(30);
+
+        var ecran = creerEcran();
+        await ecran.ChargerAsync();
+
+        var colonnes = new[]
+        {
+            new ColonneCrud { Entete = "Identifiant", Chemin = "Username" },
+            new ColonneCrud { Entete = "Nom complet", Chemin = "NomComplet" },
+        };
+
+        var (entetes, lignes) = await ecran.ConstruireExportAsync(colonnes);
+
+        Assert.Equal(new[] { "Identifiant", "Nom complet" }, entetes);
+        Assert.Equal(30, lignes.Count);
+        Assert.Contains("user01", lignes[0][0]);
+    }
+
+    [Fact]
+    public async Task ConstruireExport_RespecteLeFiltreActif()
+    {
+        await semerAsync(30);
+
+        var ecran = creerEcran();
+        ecran.Filtre = "Ligne 1";
+        await ecran.ChargerAsync();
+
+        var colonnes = new[]
+        {
+            new ColonneCrud { Entete = "Identifiant", Chemin = "Username" },
+        };
+
+        var (_, lignes) = await ecran.ConstruireExportAsync(colonnes);
+
+        Assert.Equal(10, lignes.Count);
     }
 
     private sealed class FabriqueContexte : IDbContextFactory<FrameworkDbContext>

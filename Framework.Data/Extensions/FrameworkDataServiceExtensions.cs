@@ -70,6 +70,11 @@ public static class FrameworkDataServiceExtensions
 
         services.AddTransient<IUnitOfWork, UnitOfWork>();
 
+        // État du schéma pour l'écran de connexion : distinguer « base plus
+        // ancienne que le modèle » d'une panne réseau évite de reconfigurer un
+        // poste qui n'attend qu'une migration.
+        services.AddTransient<IEtatBase, EtatBase>();
+
         // Singleton VOLONTAIRE : CurrentUser est l'état de session du poste, pas
         // celui d'une fenêtre. Transitoire, le shell singleton et la fenêtre de
         // connexion auraient chacun leur propre session — l'écran resterait

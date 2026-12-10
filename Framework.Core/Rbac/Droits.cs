@@ -29,6 +29,7 @@ public static class Droits
     public const string RapportsGenerer = "rapports.generer";
     public const string ComptesConsulter = "comptes.consulter";
     public const string ComptesGerer = "comptes.gerer";
+    public const string ComptesExporter = "comptes.exporter";
     public const string DroitsConsulter = "droits.consulter";
     public const string ParametresConsulter = "parametres.consulter";
     public const string ParametresGerer = "parametres.gerer";

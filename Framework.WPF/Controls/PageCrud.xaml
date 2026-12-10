@@ -26,6 +26,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <ui:TextBox Grid.Column="0"
@@ -36,7 +37,15 @@
                            Margin="10,0,0,0"
                            Command="{Binding RechargerCommand}" />
 
-                <ui:Button Grid.Column="2" Appearance="Primary"
+                <!-- Les colonnes de la grille sont la seule liste d'export : la
+                     vue les passe, le ViewModel les met en CSV sous le droit exiger. -->
+                <ui:Button Grid.Column="2" Appearance="Transparent" Content="Exporter CSV"
+                           Margin="10,0,0,0"
+                           Command="{Binding ExporterCommand}"
+                           CommandParameter="{Binding Colonnes, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           IsEnabled="{Binding BoutonExporterActif, FallbackValue=False}" />
+
+                <ui:Button Grid.Column="3" Appearance="Primary"
                            Content="{Binding TexteNouveau, RelativeSource={RelativeSource AncestorType=UserControl}}"
                            Margin="10,0,0,0"
                            Command="{Binding NouveauCommand}" />

@@ -168,7 +168,7 @@ public sealed class ViewRenduTests : IDisposable
         // La fenêtre est construite et son contenu mis en page, jamais montrée :
         // un Show() enverrait une fenêtre sur le bureau de l'Exploitant.
         var session = new FakeSession();
-        var ecran = new LoginViewModel(session, new AlertesEnMemoire());
+        var ecran = new LoginViewModel(session, new AlertesEnMemoire(), new EtatBaseVide());
 
         var rendus = rendre(() => new LoginWindow(ecran), ecran);
 
@@ -178,6 +178,12 @@ public sealed class ViewRenduTests : IDisposable
 
     /// <summary>Le texte réellement posé sur l'écran, carte par carte.</summary>
     /// <remarks>Porteur = une vue ou une fenêtre ; une fenêtre ne se montre pas, on couche son contenu.</remarks>
+    private sealed class EtatBaseVide : IEtatBase
+    {
+        public Task<IReadOnlyList<string>> MigrationsEnAttenteAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+    }
+
     private static IReadOnlyList<string> rendre(Func<object> fabriquePorteur, object dataContext)
     {
         var rendus = new List<string>();

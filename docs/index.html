@@ -621,9 +621,11 @@ dotnet ef database update  --project Framework.Data</code></pre>
 
     <div class="warn">
       <b class="t">Symptôme d'une migration oubliée</b>
-      <p>La connexion échoue avec « Connexion au serveur de données impossible » alors que PostgreSQL
-        tourne. Le journal Serilog contient la vraie cause, par exemple
-        <code>42703: la colonne c.CreatedBy n'existe pas</code>. Appliquez les migrations, puis relancez.</p>
+      <p>L'écran de connexion distingue désormais trois situations : une panne réseau (« Serveur de
+        données injoignable »), une migration en attente (liste des migrations, puis « dotnet ef
+        database update »), et un compte PostgreSQL refusé. Si la base a une colonne de retard, le
+        message cite la migration à passer. Le journal Serilog garde la trame brute, par exemple
+        <code>42703: la colonne c.CreatedBy n'existe pas</code>.</p>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
@@ -1011,6 +1013,15 @@ public partial class EleveViewModel : CrudViewModelBase&lt;EleveEntity, EleveLig
     }
 }</code></pre>
 
+    <div class="note">
+      <b class="t">Export CSV déjà branché</b>
+      <p>Le chrome <code>PageCrud</code> porte un bouton « Exporter CSV » qui enchaîne toutes les
+        lignes filtrées (pas seulement la page affichée) et les met en fichier sous le droit dérivé
+        <code>module.exporter</code> de la permission de consultation. Aucun écran n'a à réécrire
+        l'export, ni le droit : il suffit de le porter dans la matrice. Le fichier est proposé
+        avec le titre de l'écran et un horodatage.</p>
+    </div>
+
     <div class="warn">
       <b class="t">Deux pièges du contenu injecté</b>
       <p><b>Pas de <code>x:Name</code></b> dans <code>ContenuFormulaire</code> : la zone de contenu est une
@@ -1051,8 +1062,10 @@ public partial class EleveViewModel : CrudViewModelBase&lt;EleveEntity, EleveLig
 
     <p>Le glyphe est un caractère Segoe MDL2 Assets. La permission de consultation filtre l'entrée :
       sans elle, l'écran n'apparaît pas et <code>realignerEcran()</code> renvoie le poste sur le premier
-      écran autorisé. Pour un export, appelez <code>CsvExportService</code> /
-      <code>PdfReportService</code> depuis la commande, sous le droit <code>ElevesExporter</code>.</p>
+      écran autorisé. Pour un export, le bouton « Exporter CSV » de <code>PageCrud</code> appelle déjà
+      <code>CsvExportService</code> sous le droit dérivé <code>module.exporter</code> ; pour un autre
+      format, appelez <code>CsvExportService</code> / <code>PdfReportService</code> depuis une commande
+      dédiée, sous le même droit.</p>
 
     <div class="note">
       <b class="t">Comment le menu navigue réellement</b>
