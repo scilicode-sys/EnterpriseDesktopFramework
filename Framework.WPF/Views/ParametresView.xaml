@@ -73,37 +73,20 @@
 
                     <TextBlock FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Le canal est le nom que tous les postes écoutent pour se prévenir d'une écriture. Changez-le seulement si votre installateur vous donne un autre nom." />
+                               Text="Le canal est le nom que tous les postes écoutent pour se prévenir d'une écriture. Il est fixé par le socle et par les triggers de la base : il ne se règle pas poste par poste." />
 
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <TextBlock Text="Canal écouté :" FontSize="12" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{Binding CanalSynchronisation, Mode=OneWay}" FontSize="12"
+                                   FontFamily="Cascadia Mono, Consolas"
                                    FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </StackPanel>
 
-                    <TextBlock Text="Nouveau canal" FontSize="12" Margin="0,14,0,4"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="240" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <ui:TextBox Grid.Column="0"
-                                    Text="{Binding CanalSaisi, UpdateSourceTrigger=PropertyChanged}" />
-
-                        <ui:Button Grid.Column="1" Appearance="Transparent" Content="Appliquer le canal"
-                                   Command="{Binding ChangerCanalCommand}"
-                                   Margin="10,0,0,0"
-                                   IsEnabled="{Binding BoutonCanalActif}" />
-                    </Grid>
-
                     <TextBlock FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Le changement prend effet tout de suite, sans redémarrer le poste." />
+                               Text="Un poste qui écouterait un autre canal ne verrait plus les écritures des autres, sans message d'erreur. C'est pourquoi ce champ est en lecture seule." />
                 </StackPanel>
             </ui:Card>
 

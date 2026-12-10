@@ -2,7 +2,8 @@
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-                 Title="Configuration réseau — base de données"
+                 xmlns:svc="clr-namespace:Framework.WPF.Services"
+                 Title="{x:Static svc:IdentiteUi.TitreConfigurationReseau}"
                  Width="500" Height="700"
                  ResizeMode="NoResize"
                  ExtendsContentIntoTitleBar="True"
@@ -11,7 +12,7 @@
                  WindowStartupLocation="CenterScreen">
 
     <Grid>
-        <ui:TitleBar Title="Configuration réseau — base de données"
+        <ui:TitleBar Title="{x:Static svc:IdentiteUi.TitreConfigurationReseau}"
                      ShowMaximize="False" ShowMinimize="False" />
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,32,0,0">

@@ -57,29 +57,30 @@ public class ShellViewModelTests
     }
 
     [Fact]
-    public void Administrateur_LesQuatreÉcransSousLesMains()
+    public void Administrateur_TousLesÉcransSousLesMains()
     {
         var (shell, session, _) = creer();
 
         session.SeConnecter(MatriceParDefaut.Administrateur);
 
         Assert.Equal(
-            new[] { "Tableau de bord", "Exemples", "Comptes", "Rôles et permissions" },
+            new[] { "Tableau de bord", "Exemples", "Comptes", "Rôles et permissions", "Paramétrage" },
             shell.Items.Select(i => i.Libelle).ToArray());
         Assert.Equal("Agent Test", shell.NomUtilisateur);
         Assert.Equal(MatriceParDefaut.Administrateur, shell.RoleUtilisateur);
     }
 
     [Fact]
-    public void Utilisateur_LesQuatreÉcransAussiCarIlHériteDeLecteur()
+    public void Utilisateur_CinqÉcransAussiCarIlHériteDeLecteur()
     {
         var (shell, session, _) = creer();
 
         session.SeConnecter(MatriceParDefaut.Utilisateur);
 
-        // Utilisateur tient exemples.consulter, comptes.consulter et, par héritage
-        // de Lecteur, droits.consulter. Il voit l'écran Comptes sans pouvoir y écrire.
-        Assert.Equal(4, shell.Items.Count);
+        // Utilisateur tient exemples.consulter, comptes.consulter, parametres.consulter
+        // et, par héritage de Lecteur, droits.consulter. Il voit l'écran Comptes
+        // sans pouvoir y écrire.
+        Assert.Equal(5, shell.Items.Count);
         Assert.Contains(shell.Items, i => i.Cible == typeof(ComptesViewModel));
     }
 

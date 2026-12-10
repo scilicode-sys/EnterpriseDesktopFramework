@@ -1,3 +1,4 @@
+using Framework.Core.Produit;
 using Framework.Core.Settings;
 using Framework.Data.Postgres;
 using Framework.WPF.ViewModels;
@@ -32,13 +33,16 @@ public class ConnectionConfigViewModelTests
     }
 
     [Fact]
-    public void NouveauPoste_ChampVideParConception()
+    public void NouveauPoste_LaBaseVientDeProduitJson()
     {
         var (vue, _) = CreerAssistant();
 
         Assert.Equal("localhost", vue.Hote);
         Assert.Equal("5432", vue.Port);
-        Assert.Equal("", vue.Base);
+
+        // Le nom de base n'est plus un champ vide : il vient de produit.json,
+        // pour qu'un nouveau poste n'invente pas un nom différent des autres.
+        Assert.Equal(ProduitIdentite.Courant.BaseParDefaut, vue.Base);
         Assert.Equal("", vue.MotDePasse);
         Assert.False(vue.EstConfigure);
     }

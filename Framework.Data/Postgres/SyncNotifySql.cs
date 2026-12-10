@@ -9,8 +9,15 @@ namespace Framework.Data.Postgres;
 /// </summary>
 public static class SyncNotifySql
 {
-    /// <summary>Fonction d'notif commune : le « sender » est l'Application Name de la connexion émettrice.</summary>
-    public static string FonctionTrigger(string channel = "framework_sync") => string.Format(
+    /// <summary>
+    /// Canal unique du socle : les triggers l'écrivent ici, et l'écouteur des
+    /// postes s'y abonne. Ce n'est pas un réglage de poste — le modifier après
+    /// coup laisserait les triggers parler sur un canal que personne n'écoute.
+    /// </summary>
+    public const string CanalParDefaut = "framework_sync";
+
+    /// <summary>Fonction de notification commune : le « sender » est l'Application Name de la connexion émettrice.</summary>
+    public static string FonctionTrigger(string channel = CanalParDefaut) => string.Format(
         CultureInfo.InvariantCulture,
         """
         CREATE OR REPLACE FUNCTION framework_notify_sync() RETURNS trigger

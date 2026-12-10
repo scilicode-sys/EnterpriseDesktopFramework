@@ -3,24 +3,23 @@ using CommunityToolkit.Mvvm.Input;
 using Framework.Core.Licensing;
 using Framework.Core.Notifications;
 using Framework.Core.Rbac;
-using Framework.Core.Settings;
 using Framework.Core.Sync;
 using Framework.Core.Theming;
-using Framework.Data.Extensions;
 
 namespace Framework.WPF.ViewModels;
 
 /// <summary>
-/// Écran « Paramétrage du poste » (EF-12) : thème, accent, canal de synchro et
-/// licence, gardé par <c>parametres.consulter</c> / <c>parametres.gerer</c> et
-/// <c>licence.gerer</c>. La vue XAML vit dans <c>Views/ParametresView.xaml</c>,
-/// son entrée de barre latérale dans <c>ShellViewModel</c>.
+/// Écran « Paramétrage du poste » (EF-12) : thème, accent, canal de synchro
+/// (affiché, non réglable) et licence, gardé par <c>parametres.consulter</c> /
+/// <c>parametres.gerer</c> et <c>licence.gerer</c>. La vue XAML vit dans
+/// <c>Views/ParametresView.xaml</c>, son entrée de barre latérale dans
+/// <c>ShellViewModel</c>.
 /// </summary>
 /// <remarks>
-/// Rien n'est écrit en base : tout passe par <see cref="ISettingsService"/>,
-/// <see cref="IThemeService"/> et <see cref="ILicenseService"/>. Le canal de
-/// synchronisation se change à chaud : l'écouteur est redémarré sur le nouveau
-/// canal, et le choix est gardé pour le prochain démarrage.
+/// Rien n'est écrit en base : tout passe par <see cref="IThemeService"/> et
+/// <see cref="ILicenseService"/>. Le canal de synchronisation se lit seulement :
+/// c'est la constante du socle que les triggers écrivent, et un canal choisi par
+/// poste coupait les notifications sans aucune erreur.
 /// </remarks>
 public partial class ParametresPosteViewModel : ObservableObject
 {
@@ -31,7 +30,6 @@ public partial class ParametresPosteViewModel : ObservableObject
     private readonly ILicenseService _licence;
     private readonly IAutorisationService _autorisation;
     private readonly ISyncNotificationService _sync;
-    private readonly ISettingsService _settings;
 
     /// <summary>Thème rendu à l'écran ; les deux commandes ci-dessous le changent.</summary>
     [ObservableProperty]
@@ -41,13 +39,9 @@ public partial class ParametresPosteViewModel : ObservableObject
     [ObservableProperty]
     private string _accentHexa = string.Empty;
 
-    /// <summary>Canal réellement écouté par ce poste, mis à jour après chaque bascule.</summary>
+    /// <summary>Canal réellement écouté par ce poste — constant, montré pour diagnostic.</summary>
     [ObservableProperty]
     private string _canalSynchronisation = string.Empty;
-
-    /// <summary>Canal demandé par l'opérateur, pas encore appliqué.</summary>
-    [ObservableProperty]
-    private string _canalSaisi = string.Empty;
 
     /// <summary>Défi matériel à transmettre au distributeur pour obtenir un code.</summary>
     [ObservableProperty]
@@ -87,8 +81,6 @@ public partial class ParametresPosteViewModel : ObservableObject
 
     public bool BoutonAccentActif => PeutGerer && !EstOccupe;
 
-    public bool BoutonCanalActif => PeutGerer && !EstOccupe;
-
     public bool BoutonLicenceActif => PeutGererLicence && !EstOccupe;
 
     public bool BoutonRetirerActif => PeutGererLicence && !EstOccupe;
@@ -97,14 +89,12 @@ public partial class ParametresPosteViewModel : ObservableObject
         IThemeService theme,
         ILicenseService licence,
         IAutorisationService autorisation,
-        ISyncNotificationService sync,
-        ISettingsService settings)
+        ISyncNotificationService sync)
     {
         _theme = theme;
         _licence = licence;
         _autorisation = autorisation;
         _sync = sync;
-        _settings = settings;
     }
 
     /// <summary>Appelé par la vue à son chargement, comme sur les autres écrans.</summary>
@@ -154,47 +144,6 @@ public partial class ParametresPosteViewModel : ObservableObject
         catch (AutorisationRefuseeException)
         {
             MessageErreur = Refus("changer l'accent");
-        }
-    }
-
-    [RelayCommand]
-    private async Task ChangerCanalAsync()
-    {
-        MessageErreur = string.Empty;
-
-        try
-        {
-            _autorisation.Exiger(Droits.ParametresGerer);
-
-            EstOccupe = true;
-
-            await _sync.ChangerCanalAsync(CanalSaisi);
-
-            // Le réglage vaut pour les prochains démarrages : sans lui, le poste
-            // reviendrait au canal du produit en refermant la session.
-            _settings.Set(FrameworkDataOptions.CleReglageCanal, _sync.Channel);
-
-            rafraichirCanal();
-            Etat = $"Canal « {CanalSynchronisation} » appliqué : l'écoute a repris sans redémarrer le poste.";
-        }
-        catch (AutorisationRefuseeException)
-        {
-            MessageErreur = Refus("changer le canal de synchronisation");
-        }
-        catch (ArgumentException ex)
-        {
-            // Nom refusé par l'écouteur : la phrase est déjà en français et pointe le champ.
-            MessageErreur = ex.Message;
-        }
-        catch (Exception)
-        {
-            MessageErreur = "Changement de canal impossible : l'écoute des autres postes est arrêtée. "
-                            + "Réessayez, ou rétablissez le canal précédent.";
-        }
-        finally
-        {
-            EstOccupe = false;
-            rafraichirCanal();
         }
     }
 
@@ -283,7 +232,6 @@ public partial class ParametresPosteViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(BoutonThemeActif));
         OnPropertyChanged(nameof(BoutonAccentActif));
-        OnPropertyChanged(nameof(BoutonCanalActif));
         OnPropertyChanged(nameof(BoutonLicenceActif));
         OnPropertyChanged(nameof(BoutonRetirerActif));
     }
@@ -297,7 +245,6 @@ public partial class ParametresPosteViewModel : ObservableObject
             ThemeActuel = string.Empty;
             AccentHexa = string.Empty;
             CanalSynchronisation = string.Empty;
-            CanalSaisi = string.Empty;
             EmpreintePoste = string.Empty;
             StatutLicence = string.Empty;
             DetailLicence = string.Empty;
@@ -320,11 +267,7 @@ public partial class ParametresPosteViewModel : ObservableObject
         AccentHexa = _theme.AccentColor;
     }
 
-    private void rafraichirCanal()
-    {
-        CanalSynchronisation = _sync.Channel;
-        CanalSaisi = _sync.Channel;
-    }
+    private void rafraichirCanal() => CanalSynchronisation = _sync.Channel;
 
     private void rafraichirLicence()
     {

@@ -1,6 +1,5 @@
 using Framework.Core.Auth;
 using Framework.Core.Data;
-using Framework.Core.Settings;
 using Framework.Core.Sync;
 using Framework.Core.Time;
 using Framework.Data.Postgres;
@@ -10,19 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Framework.Data.Extensions;
 
-/// <summary>Options d'installation du socle données.</summary>
-public class FrameworkDataOptions
-{
-    /// <summary>Canal LISTEN/NOTIFY partagé par tous les postes du produit.</summary>
-    public string SyncChannel { get; set; } = "framework_sync";
-
-    /// <summary>
-    /// Clé de réglage du canal : un changement fait depuis l'écran de paramétrage
-    /// est relu au démarrage du poste, sinon il ne vaudrait que pour la session.
-    /// </summary>
-    public const string CleReglageCanal = "Sync.Channel";
-}
-
 public static class FrameworkDataServiceExtensions
 {
     /// <summary>
@@ -31,21 +17,13 @@ public static class FrameworkDataServiceExtensions
     /// synchronisation. Un projet dérivé remplace FrameworkDbContext par le sien
     /// via la surcharge générique.
     /// </summary>
-    public static IServiceCollection AddFrameworkData(
-        this IServiceCollection services,
-        Action<FrameworkDataOptions>? configure = null)
-        => services.AddFrameworkData<FrameworkDbContext>(configure);
+    public static IServiceCollection AddFrameworkData(this IServiceCollection services)
+        => services.AddFrameworkData<FrameworkDbContext>();
 
     /// <summary>Même enregistrement, avec le contexte propre au projet dérivé.</summary>
-    public static IServiceCollection AddFrameworkData<TContext>(
-        this IServiceCollection services,
-        Action<FrameworkDataOptions>? configure = null)
+    public static IServiceCollection AddFrameworkData<TContext>(this IServiceCollection services)
         where TContext : FrameworkDbContext
     {
-        var options = new FrameworkDataOptions();
-        configure?.Invoke(options);
-
-        services.AddSingleton(options);
         services.AddSingleton<PostgresConnectionResolver>();
 
         // Surcharge (provider, builder) : le resolver est résolu depuis le
@@ -97,20 +75,16 @@ public static class FrameworkDataServiceExtensions
         // connexion auraient chacun leur propre session — l'écran resterait
         // « hors session » après une connexion réussie, et le RBAC refuserait tout.
         services.AddSingleton<IAuthService, AuthService>();
-        services.AddSingleton<ISyncNotificationService>(provider =>
-        {
-            // Le canal choisi sur ce poste gagne sur le canal par défaut du produit.
-            // GetService, pas GetRequiredService : le socle données se déclare aussi
-            // sans service de réglages (tests, hôte sans Common).
-            var reglages = provider.GetService<ISettingsService>();
-            var canal = reglages?.Get(FrameworkDataOptions.CleReglageCanal, options.SyncChannel)
-                        ?? options.SyncChannel;
 
-            return new PostgresSyncListener(
+        // Le canal est une constante du socle, la même que celle des triggers de
+        // migration (SyncNotifySql.CanalParDefaut). Il n'est plus lu dans les
+        // réglages du poste : un canal par poste perdait les notifications sans
+        // le dire.
+        services.AddSingleton<ISyncNotificationService>(provider =>
+            new PostgresSyncListener(
                 provider.GetRequiredService<PostgresConnectionResolver>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<PostgresSyncListener>>(),
-                canal);
-        });
+                SyncNotifySql.CanalParDefaut));
 
         return services;
     }

@@ -5,6 +5,7 @@ using Framework.Common.Extensions;
 using Framework.Common.Telemetry;
 using Framework.Common.Update;
 using Framework.Core.Navigation;
+using Framework.Core.Produit;
 using Framework.Core.Rbac;
 using Framework.Core.Settings;
 using Framework.Core.Sync;
@@ -29,11 +30,12 @@ namespace Framework.WPF;
 /// </summary>
 public partial class App : Application
 {
-    /// <summary>Nom de l'installation : dossier %LocalAppData%/%AppData% du produit.</summary>
-    public const string NomApplication = "FrameworkDemo";
-
-    /// <summary>Clé HMAC de la démo — remplacer par la clé propre au produit dérivé.</summary>
-    public const string CleLicenceDemo = "framework-demo-cle-hmac";
+    /// <summary>
+    /// Identité du produit, lue une fois dans <c>produit.json</c> : nom de
+    /// l'installation (dossier %LocalAppData% / %AppData%), titres, éditeur,
+    /// base par défaut et clé de licence. Aucun de ces noms n'est écrit ici.
+    /// </summary>
+    public static ProduitIdentite Produit { get; } = ProduitIdentite.Courant;
 
     private IHost? _hote;
     private ISyncNotificationService? _sync;
@@ -52,14 +54,14 @@ public partial class App : Application
                 .WriteTo.File(
                     Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                        NomApplication, "Logs", "app-.log"),
+                        Produit.Nom, "Logs", "app-.log"),
                     rollingInterval: RollingInterval.Day,
                     retainedFileCountLimit: 15))
             .ConfigureServices(services =>
             {
-                // La clé de licence de démonstration n'a aucune valeur commerciale :
-                // un produit dérivé passe SA clé (celle dont l'éditeur tient le secret).
-                services.AddFrameworkCommon(NomApplication, CleLicenceDemo);
+                // La clé de licence vient de produit.json : celle du cadre n'a
+                // aucune valeur commerciale, un produit dérivé met la sienne.
+                services.AddFrameworkCommon(Produit.Nom, Produit.CleLicence);
                 services.AddFrameworkData();
 
                 services.AddSingleton<NavigationService>();

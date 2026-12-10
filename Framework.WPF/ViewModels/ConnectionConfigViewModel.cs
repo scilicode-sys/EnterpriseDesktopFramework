@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Framework.Core.Produit;
 using Framework.Core.Settings;
 using Framework.Data.Postgres;
 using Microsoft.Extensions.Logging;
@@ -70,7 +71,12 @@ public partial class ConnectionConfigViewModel : ObservableObject
         }
 
         Port = existants.Port.ToString();
-        Base = existants.Database;
+
+        // Aucune base encore réglée : le nom proposé vient de produit.json.
+        Base = string.IsNullOrWhiteSpace(existants.Database)
+            ? ProduitIdentite.Courant.BaseParDefaut
+            : existants.Database;
+
         Utilisateur = existants.Username;
         SslRequis = existants.SslRequired;
     }

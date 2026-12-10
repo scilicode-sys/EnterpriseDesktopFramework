@@ -20,8 +20,8 @@ copier/renommer →  entités + contexte →   migrations + synchro →  premier
 1. **20 min — copier et renommer.** Copier les quatre projets `Framework.*` et
    `Framework.sln` dans le nouveau dépôt. Dans `Framework.WPF.csproj` :
    `AssemblyName`/`Product` (ex. `AutoEcole`). Dans `App.xaml.cs` :
-   `NomApplication` (dossier `%LocalAppData%`/`%AppData%`/`%ProgramData%`) et
-   `CleLicenceDemo` → la clé HMAC propre au produit.
+   `nom` (dossier `%LocalAppData%`/`%AppData%`) et `cleLicence` (clé HMAC propre au
+   produit) de `produit.json` — voir `ProduitIdentite` dans `Framework.Core`.
    `dotnet build Framework.sln -c Release` doit sortir à **0 erreur**.
 2. **40 min — le domaine.** Entités héritées d'`EntityBase` ; contexte :
    ```csharp

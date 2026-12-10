@@ -1,0 +1,7 @@
+{
+  "nom": "FrameworkDemo",
+  "titre": "Framework Desktop",
+  "editeur": "Framework",
+  "baseParDefaut": "Framework_Test",
+  "cleLicence": "framework-demo-cle-hmac"
+}

@@ -1,0 +1,22 @@
+<Project>
+
+  <!-- Identité du produit côté MSBuild : le nom de l'assembly, le titre, l'éditeur
+       et la version se règlent ici une seule fois pour les cinq projets. La partie
+       visible à l'exécution (dossier %LocalAppData%, titres de fenêtres, base par
+       défaut, clé de licence) vient de produit.json — un test vérifie que les deux
+       restent d'accord (Framework.Tests/ProduitIdentiteTests.cs). -->
+
+  <PropertyGroup>
+    <ProduitNom>FrameworkDemo</ProduitNom>
+    <ProduitTitre>Framework Desktop</ProduitTitre>
+    <ProduitEditeur>Framework</ProduitEditeur>
+    <ProduitVersion>0.1.0.0</ProduitVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Company>$(ProduitEditeur)</Company>
+    <Product>$(ProduitTitre)</Product>
+    <Version>$(ProduitVersion)</Version>
+  </PropertyGroup>
+
+</Project>

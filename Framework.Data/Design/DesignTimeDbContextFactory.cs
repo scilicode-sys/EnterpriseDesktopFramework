@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Framework.Core.Produit;
 using Framework.Core.Settings;
 using Framework.Data.Postgres;
 using Microsoft.EntityFrameworkCore;
@@ -22,14 +23,14 @@ namespace Framework.Data.Design;
 /// JSON, désérialisation tolante) est délibéré : <c>Framework.Common</c> dépend
 /// de <c>Framework.Data</c>, un aller-retour fermerait un cycle entre les deux
 /// socles. Le fichier de réglages reste la seule source de vérité.
-/// Nom de l'installation : variable d'environnement <c>FRAMEWORK_APP_NAME</c>,
-/// sinon « FrameworkDemo » (démo) — un produit dérivé passe la variable plutôt
-/// que de retoucher ce fichier.
+/// Nom de l'installation : variable d'environnement <c>FRAMEWORK_APP_NAME</c>
+/// (pratique pour les outils EF) sinon le <c>nom</c> de <c>produit.json</c>, lu
+/// par <see cref="ProduitIdentite"/> — la même source que l'application. Il
+/// n'existe donc plus de nom recopié ici.
 /// </remarks>
 public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<FrameworkDbContext>
 {
     public const string VariableNomApplication = "FRAMEWORK_APP_NAME";
-    public const string NomApplicationParDefaut = "FrameworkDemo";
 
     private static readonly JsonSerializerOptions LectureOptions = new(JsonSerializerDefaults.Web);
 
@@ -59,10 +60,11 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Fra
         return new FrameworkDbContext(builder.Options);
     }
 
+    /// <summary>Variable d'environnement prioritaire, sinon l'identité du produit.</summary>
     private static string NomApplication()
         => Environment.GetEnvironmentVariable(VariableNomApplication) is { Length: > 0 } nom
             ? nom
-            : NomApplicationParDefaut;
+            : ProduitIdentite.Courant.Nom;
 
     private static PostgresConnectionSettings LireReglages()
     {

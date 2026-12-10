@@ -2,7 +2,8 @@
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-                 Title="Framework Desktop"
+                 xmlns:svc="clr-namespace:Framework.WPF.Services"
+                 Title="{x:Static svc:IdentiteUi.Titre}"
                  Width="1280" Height="800" MinWidth="980" MinHeight="620"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
@@ -23,7 +24,7 @@
                            IsBackButtonVisible="Collapsed"
                            IsTopSeparatorVisible="False"
                            IsFooterSeparatorVisible="True"
-                           PaneTitle="Framework Desktop">
+                           PaneTitle="{x:Static svc:IdentiteUi.Titre}">
 
             <!-- Pied de barre : thème, utilisateur, session -->
             <ui:NavigationView.PaneFooter>
@@ -110,7 +111,7 @@
         </ui:NavigationView>
 
         <ui:TitleBar x:Name="BarreDeTitre"
-                     Title="Framework Desktop"
+                     Title="{x:Static svc:IdentiteUi.Titre}"
                      ShowMaximize="True"
                      ShowMinimize="True"
                      ShowClose="True"

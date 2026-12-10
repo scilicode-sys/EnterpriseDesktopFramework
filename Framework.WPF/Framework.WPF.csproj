@@ -7,16 +7,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <RootNamespace>Framework.WPF</RootNamespace>
-    <AssemblyName>FrameworkDemo</AssemblyName>
-    <Product>Framework Desktop</Product>
-    <Version>0.1.0.0</Version>
+    <!-- Nom de l'exécutable et du dossier d'installation, décidé une fois dans
+         Directory.Build.props — donc le même que produit.json (test dédié). -->
+    <AssemblyName>$(ProduitNom)</AssemblyName>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <!-- Gabarit de présentation : shell, navigation par ViewModel, thème à chaud.
-       Un produit dérivé copie ce projet, change AssemblyName/Product et garde
-       la mécanique. Hosting + Serilog alignés sur les versions du dépôt hôte. -->
+       Le nom d'assembly, le titre, l'éditeur et la version viennent de
+       Directory.Build.props ; l'identité visible à l'exécution de produit.json.
+       Un produit dérivé copie ce projet et garde la mécanique. -->
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
@@ -30,6 +31,12 @@
     <ProjectReference Include="..\Framework.Core\Framework.Core.csproj" />
     <ProjectReference Include="..\Framework.Data\Framework.Data.csproj" />
     <ProjectReference Include="..\Framework.Common\Framework.Common.csproj" />
+  </ItemGroup>
+
+  <!-- produit.json doit accompagner l'exécutable : c'est lui que lit
+       ProduitIdentite à côté du binaire une fois le produit publié. -->
+  <ItemGroup>
+    <None Include="..\produit.json" Link="produit.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
