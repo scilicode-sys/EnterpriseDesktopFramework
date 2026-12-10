@@ -46,6 +46,11 @@ public class FrameworkDbContext : DbContext
         // ApplyConfigurationsFromAssembly de son côté dans son override.
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
 
+        // Recherche d'écran insensible aux accents : la fonction SQL « unaccent »
+        // doit exister dans la base. L'extension est créée par la migration
+        // RechercheSansAccent (CREATE EXTENSION IF NOT EXISTS), pas à la main.
+        modelBuilder.HasPostgresExtension("unaccent");
+
         AppliquerFiltresSuppressionLogique(modelBuilder);
         BornersColonnesAuteur(modelBuilder);
         AjouterConcurrenceOptimiste(modelBuilder);

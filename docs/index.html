@@ -199,8 +199,8 @@ footer.pied{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);
     <a href="#etape-config">9.2 Mapping EF</a>
     <a href="#etape-migration">9.3 Migration et synchro</a>
     <a href="#etape-droits">9.4 Droits et rôles</a>
-    <a href="#etape-vm">9.5 ViewModel</a>
-    <a href="#etape-vue">9.6 Vue WPF-UI</a>
+    <a href="#etape-vm">9.5 ViewModel (base CRUD)</a>
+    <a href="#etape-vue">9.6 Vue (PageCrud)</a>
     <a href="#etape-branchements">9.7 Branchements</a>
     <a href="#etape-tests">9.8 Tests</a>
 
@@ -233,7 +233,7 @@ footer.pied{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);
       <div class="meta">
         <span>Socle&nbsp;: <b>.NET 8 · WPF · PostgreSQL 14+</b></span>
         <span>UI&nbsp;: <b>WPF-UI 4.3.0</b></span>
-        <span>Dernier commit&nbsp;: <b>b78cb2d</b> + identité produit (<code>produit.json</code>)</span>
+        <span>Dernier état&nbsp;: <b>P0 → P2</b> — identité produit, canal fixe, base CRUD paginée</span>
         <span>Projets&nbsp;: <b>5</b> (Core, Data, Common, WPF, Tests)</span>
       </div>
     </header>
@@ -558,8 +558,11 @@ dotnet ef database update  --project Framework.Data</code></pre>
       <li>La fabrique de conception lit le <b>même</b> <code>settings.json</code> que l'application :
         le nom du dossier vient du <code>nom</code> de <code>produit.json</code>. Configurez donc le poste
         une fois avant la première migration.</li>
-      <li>Le schéma compte trois migrations : <code>Initial</code>, <code>AuditEnBase</code>
-        (colonnes <code>CreatedBy/UpdatedBy/DeletedBy</code>), <code>ConcurrenceOptimiste</code>.</li>
+      <li>Le schéma compte quatre migrations : <code>Initial</code>, <code>AuditEnBase</code>
+        (colonnes <code>CreatedBy/UpdatedBy/DeletedBy</code>), <code>ConcurrenceOptimiste</code>,
+        <code>RechercheSansAccent</code> (extension PostgreSQL <code>unaccent</code>).</li>
+      <li>Une base déjà migrée doit recevoir <code>RechercheSansAccent</code> : sans elle, la
+        recherche d'un écran de liste échoue avec <code>42883: function unaccent(text) does not exist</code>.</li>
       <li>La migration <code>Initial</code> installe aussi le trigger de synchro
         (<code>SyncNotifySql.Script</code>).</li>
     </ul>
@@ -750,208 +753,83 @@ new RoleDefini(Utilisateur, "Utilisateur", new[]
       <li>La vue grise avec <code>Peut(...)</code> ; la commande refuse avec <code>Exiger(...)</code>.</li>
     </ul>
 
-    <h3 id="etape-vm">9.5 · Le ViewModel</h3>
+    <h3 id="etape-vm">9.5 · Le ViewModel — la base CRUD en 50 lignes</h3>
 
-    <p>Copiez <code>ExempleViewModel.cs</code>, renommez, remplacez les colonnes. Gardez les quatre
-      mécaniques.</p>
+    <p>Tout le cycle de vie d'un écran de liste est déjà écrit une fois, dans
+      <code>CrudViewModelBase&lt;TEntite, TLigne&gt;</code>
+      (<code>Framework.WPF/ViewModels/CrudViewModelBase.cs</code>) : chargement paginé, recherche,
+      sélection, sauvegarde, suppression, droits, synchro LISTEN/NOTIFY, messages d'erreur.</p>
 
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th style="width:40%">Mécanique</th><th>Pourquoi</th></tr></thead>
-        <tbody>
-          <tr>
-            <td><code>CreateAsyncScope()</code> par opération</td>
-            <td>Une connexion vit le temps de l'écriture. Jamais d'<code>IUnitOfWork</code> en champ.</td>
-          </tr>
-          <tr>
-            <td><code>_autorisation.Exiger(...)</code> dans le <code>try</code></td>
-            <td>La seule vraie garde. Le bouton grisé se contourne.</td>
-          </tr>
-          <tr>
-            <td>Garde <code>_rechargementEnCours</code></td>
-            <td>« Actualiser » et une notification distante peuvent se croiser.</td>
-          </tr>
-          <tr>
-            <td><code>ReactualiserSiNotreTableAsync(notification)</code> public</td>
-            <td>Rend le temps réel testable sans fenêtre ni Dispatcher.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <p>Un écran métier n'écrit plus cette mécanique. Il déclare son entité, sa ligne d'affichage et
+      ses champs de formulaire. Voici le fichier complet d'un écran <b>Élèves</b> :</p>
 
-    <pre><code>using System.Collections.ObjectModel;
+    <pre><code>using System.Linq.Expressions;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.Mvvm.Messaging;
 using Framework.Core.Data;
 using Framework.Core.Notifications;
 using Framework.Core.Rbac;
-using Framework.Core.Sync;
 using Framework.Data.Entities;
-using Framework.WPF.Messages;
+using Framework.WPF.Models;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Framework.WPF.ViewModels;
 
-public partial class EleveViewModel : ObservableObject, IRecipient&lt;ExternalEntityChangedMessage&gt;
+public partial class EleveViewModel : CrudViewModelBase&lt;EleveEntity, EleveLigne&gt;
 {
-    private const string NomTable = "Eleves";
+    private static readonly IReadOnlyList&lt;Expression&lt;Func&lt;EleveEntity, string?&gt;&gt;&gt; Champs =
+        [e =&gt; e.Nom, e =&gt; e.Classe];
 
-    private readonly IServiceScopeFactory _portes;
-    private readonly IAlertService _alertes;
-    private readonly IAutorisationService _autorisation;
-
-    public ObservableCollection&lt;EleveLigne&gt; Lignes { get; } = new();
-
-    [ObservableProperty] private string _filtre = string.Empty;
-    [ObservableProperty] private EleveLigne? _ligneSelectionnee;
     [ObservableProperty] private string _nom = string.Empty;
     [ObservableProperty] private string _classe = string.Empty;
     [ObservableProperty] private string _montant = "0,00";
-    [ObservableProperty] private string _note = string.Empty;
-    [ObservableProperty] private bool _estEnEdition;
-    [ObservableProperty] private bool _estOccupe;
-    [ObservableProperty] private string _messageErreur = string.Empty;
-    [ObservableProperty] private string _etat = "Prêt.";
 
-    public bool PeutEcrire =&gt; _autorisation.Peut(Droits.ElevesModifier);
-    public bool PeutSupprimer =&gt; _autorisation.Peut(Droits.ElevesSupprimer);
-    public bool BoutonEnregistrerActif =&gt; !EstOccupe &amp;&amp; PeutEcrire;
-    public bool BoutonSupprimerActif =&gt; EstEnEdition &amp;&amp; PeutSupprimer;
-
-    public EleveViewModel(IServiceScopeFactory portes,
-                          IAlertService alertes,
+    public EleveViewModel(IServiceScopeFactory portes, IAlertService alertes,
                           IAutorisationService autorisation)
-    {
-        _portes = portes;
-        _alertes = alertes;
-        _autorisation = autorisation;
+        : base(portes, alertes, autorisation) { }
 
-        WeakReferenceMessenger.Default.Register(this);
+    public override string TitreEcran =&gt; "Élèves";
+    public override string DroitConsulter =&gt; Droits.ElevesConsulter;
+    public override string DroitModifier =&gt; Droits.ElevesModifier;
+    public override string DroitSupprimer =&gt; Droits.ElevesSupprimer;
+
+    protected override string TitreCreation =&gt; "Créer un élève";
+    protected override string TitreModification =&gt; "Modifier l'élève";
+
+    protected override IReadOnlyList&lt;Expression&lt;Func&lt;EleveEntity, string?&gt;&gt;&gt; ChampsFiltrables =&gt; Champs;
+
+    protected override Expression&lt;Func&lt;EleveEntity, EleveLigne&gt;&gt; Projection
+        =&gt; e =&gt; new EleveLigne(e.Id, e.Nom, e.Classe, e.Montant);
+
+    protected override Func&lt;IQueryable&lt;EleveEntity&gt;, IOrderedQueryable&lt;EleveEntity&gt;&gt; Tri
+        =&gt; requete =&gt; requete.OrderBy(e =&gt; e.Classe).ThenBy(e =&gt; e.Nom);
+
+    protected override Guid IdDe(EleveLigne ligne) =&gt; ligne.Id;
+    protected override string DescriptionDe(EleveLigne ligne) =&gt; ligne.Nom;
+    protected override string DescriptionEntite(EleveEntity entite) =&gt; entite.Nom;
+    protected override EleveEntity CreerEntite() =&gt; new();
+
+    protected override void Appliquer(EleveEntity cible)
+    {
+        cible.Nom = Nom.Trim();
+        cible.Classe = Classe.Trim();
+        cible.Montant = decimal.Parse(Montant);
     }
 
-    public Task ChargerAsync() =&gt; rechargerAsync();
-
-    [RelayCommand]
-    private Task RechargerAsync() =&gt; rechargerAsync();
-
-    [RelayCommand]
-    private async Task EnregistrerAsync()
+    protected override void ViderFormulaire()
     {
-        if (!valider())
-        {
-            return;
-        }
-
-        var id = LigneSelectionnee?.Id;
-        string? resultat = null;
-
-        try
-        {
-            _autorisation.Exiger(Droits.ElevesModifier);
-
-            EstOccupe = true;
-            MessageErreur = string.Empty;
-
-            await using var portee = _portes.CreateAsyncScope();
-            var unTravail = portee.ServiceProvider.GetRequiredService&lt;IUnitOfWork&gt;();
-            var depot = unTravail.Repository&lt;EleveEntity&gt;();
-
-            if (id is null)
-            {
-                await depot.AddAsync(new EleveEntity
-                {
-                    Nom = Nom.Trim(),
-                    Classe = Classe.Trim(),
-                    Montant = decimal.Parse(Montant),
-                    Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim(),
-                });
-
-                resultat = $"« {Nom.Trim()} » créé.";
-            }
-            else
-            {
-                var existant = await depot.GetByIdAsync(id.Value);
-
-                if (existant is null)
-                {
-                    MessageErreur = "Cette ligne a disparu de la base.";
-                    return;
-                }
-
-                existant.Nom = Nom.Trim();
-                existant.Classe = Classe.Trim();
-                existant.Montant = decimal.Parse(Montant);
-                existant.Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim();
-
-                resultat = $"« {Nom.Trim()} » enregistré.";
-            }
-
-            await unTravail.SaveChangesAsync();
-        }
-        catch (AutorisationRefuseeException)
-        {
-            MessageErreur = "Droits insuffisants pour enregistrer depuis ce poste.";
-        }
-        catch (ConflitEntrePostesException ex)
-        {
-            MessageErreur = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            MessageErreur = "Enregistrement impossible. Réessayez.";
-            _alertes.Error(ex.Message);
-        }
-        finally
-        {
-            EstOccupe = false;
-            await rechargerAsync();
-            if (resultat is not null) Etat = resultat;
-        }
+        Nom = string.Empty;
+        Classe = string.Empty;
+        Montant = "0,00";
     }
 
-    public void Receive(ExternalEntityChangedMessage message)
+    protected override void ChargerFormulaire(EleveLigne ligne)
     {
-        System.Windows.Application.Current?.Dispatcher.BeginInvoke(
-            async () =&gt; await ReactualiserSiNotreTableAsync(message.Notification));
+        Nom = ligne.Nom;
+        Classe = ligne.Classe;
+        Montant = ligne.Montant.ToString("0.00");
     }
 
-    public async Task ReactualiserSiNotreTableAsync(SyncNotificationDto notification)
-    {
-        if (!string.Equals(notification.Table, NomTable, StringComparison.Ordinal) || EstOccupe)
-        {
-            return;
-        }
-
-        await rechargerAsync();
-        Etat = "Liste rechargée : un autre poste a modifié la table « Élèves ».";
-    }
-
-    private async Task rechargerAsync()
-    {
-        if (!_autorisation.Peut(Droits.ElevesConsulter))
-        {
-            Lignes.Clear();
-            Etat = "Droits insuffisants pour consulter cette liste.";
-            return;
-        }
-
-        await using var portee = _portes.CreateAsyncScope();
-        var unTravail = portee.ServiceProvider.GetRequiredService&lt;IUnitOfWork&gt;();
-        var depot = unTravail.Repository&lt;EleveEntity&gt;();
-
-        var trouvees = await depot.FindAsync(_ =&gt; true);
-
-        Lignes.Clear();
-        foreach (var e in trouvees.OrderBy(e =&gt; e.Classe).ThenBy(e =&gt; e.Nom))
-        {
-            Lignes.Add(new EleveLigne(e.Id, e.Nom, e.Classe, e.Montant, e.Note));
-        }
-
-        Etat = $"{Lignes.Count} ligne(s) affichée(s).";
-    }
-
-    private bool valider()
+    protected override bool Valider()
     {
         MessageErreur = string.Empty;
 
@@ -963,95 +841,135 @@ public partial class EleveViewModel : ObservableObject, IRecipient&lt;ExternalEn
 
         return true;
     }
-}
+}</code></pre>
 
-/// <summary>Ligne d'affichage : le ViewModel ne lie jamais une entité EF suivie.</summary>
-public sealed record EleveLigne(Guid Id, string Nom, string Classe, decimal Montant, string? Note);</code></pre>
+    <h4>Ce que la base fait à votre place</h4>
 
-    <h4>Les gardes à ne pas oublier</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:38%">Mécanique</th><th>Où elle vit maintenant</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Portée DI par écriture (<code>CreateAsyncScope</code>)</td>
+            <td><code>EnregistrerAsync</code> / <code>SupprimerAsync</code> de la base.</td>
+          </tr>
+          <tr>
+            <td><code>Exiger(...)</code> dans la commande, <code>Peut(...)</code> pour griser</td>
+            <td><code>DroitModifier</code>, <code>DroitSupprimer</code>, <code>DroitConsulter</code> déclarés par l'écran.</td>
+          </tr>
+          <tr>
+            <td>Conflit entre deux postes, ligne disparue, serveur injoignable</td>
+            <td>Attrapés et traduits en phrases d'écran par la base.</td>
+          </tr>
+          <tr>
+            <td>Rechargement sur notification d'un autre poste</td>
+            <td><code>ReactualiserSiNotreTableAsync</code> de la base.</td>
+          </tr>
+          <tr>
+            <td>Nom de table écouté par <code>LISTEN/NOTIFY</code></td>
+            <td>Déduit du modèle EF (<code>GetTableName</code>) : jamais recopié dans l'écran.</td>
+          </tr>
+          <tr>
+            <td>Message de fin d'opération conservé après rechargement</td>
+            <td>La base écrit le message <b>après</b> le rechargement, pas avant.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>Pagination et recherche</h4>
+
+    <p><code>PagedAsync</code> compte le total, applique le filtre et le tri <b>dans la requête SQL</b>,
+      puis ne descend que la page demandée (25 lignes par défaut, 200 au maximum). Un écran de 10 000
+      lignes ne transfère jamais 10 000 lignes.</p>
+
     <ul>
-      <li>Deux boutons liés à <code>Bouton…Actif</code> (droit <b>et</b> état), jamais à
-        <code>EstOccupe</code> seul.</li>
-      <li>Le message de fin de commande est écrit <b>après</b> le rechargement, sinon le comptage
-        l'écrase.</li>
-      <li>Un filtre se déclenche au bouton « Actualiser », pas à chaque frappe.</li>
+      <li><b>Recherche</b> : les colonnes de <code>ChampsFiltrables</code> sont comparées en <code>OR</code>,
+        sans casse et sans accents. Sur PostgreSQL : <code>unaccent(colonne) ILIKE '%motif%'</code> ; les
+        caractères <code>%</code> et <code>_</code> tapés par l'exploitant sont cherchés littéralement.</li>
+      <li><b>Tri</b> : <code>Tri</code> est un tri serveur. Gardez-le stable (une clé à la fin) pour que
+        deux pages ne se chevauchent pas.</li>
+      <li><b>Page hors bornes</b> : une suppression faite ailleurs peut vider la page courante ; le dépôt
+        ramène alors la dernière page réelle au lieu d'afficher un écran vide.</li>
+      <li><b>Recherche et page</b> : changer le filtre repart de la page 1.</li>
     </ul>
 
-    <h3 id="etape-vue">9.6 · La vue WPF-UI</h3>
+    <div class="note">
+      <b class="t">Extension PostgreSQL</b>
+      <p><code>unaccent</code> est créée par la migration <code>RechercheSansAccent</code>. Sur une base
+        migrée avant P2, lancez <code>dotnet ef database update --project Framework.Data</code>.</p>
+    </div>
 
-    <p>Copiez <code>Views/ExempleView.xaml</code>. Structure de référence : liste
-      <code>ui:DataGrid</code> à gauche, <code>ui:Card</code> de formulaire à droite.</p>
+    <h3 id="etape-vue">9.6 · La vue — <code>PageCrud</code></h3>
+
+    <p>Le chrome d'un écran CRUD est un contrôle unique : <code>Framework.WPF/Controls/PageCrud.xaml</code>.
+      Il porte l'en-tête (titre et sous-titre du ViewModel), la barre de recherche, la grille, la pagination,
+      l'état, la carte du formulaire et les boutons Enregistrer / Supprimer. L'écran ne fournit que
+      <b>ses colonnes</b> et <b>ses champs</b>.</p>
 
     <pre><code>&lt;UserControl x:Class="Framework.WPF.Views.EleveView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"&gt;
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:crud="clr-namespace:Framework.WPF.Controls"&gt;
 
-    &lt;Grid Margin="0,0,0,16"&gt;
-        &lt;Grid.ColumnDefinitions&gt;
-            &lt;ColumnDefinition Width="*" /&gt;
-            &lt;ColumnDefinition Width="340" /&gt;
-        &lt;/Grid.ColumnDefinitions&gt;
+    &lt;crud:PageCrud PlaceholderFiltre="Filtrer les élèves" TexteNouveau="Nouvel élève"&gt;
 
-        &lt;DockPanel Grid.Column="0" Margin="0,0,18,0"&gt;
-            &lt;ui:TextBox DockPanel.Dock="Top" PlaceholderText="Filtrer les élèves"
-                        Text="{Binding Filtre, UpdateSourceTrigger=PropertyChanged}" /&gt;
+        &lt;crud:PageCrud.Colonnes&gt;
+            &lt;x:Array Type="{x:Type crud:ColonneCrud}"&gt;
+                &lt;crud:ColonneCrud Entete="Nom" Chemin="Nom" Etoile="True" /&gt;
+                &lt;crud:ColonneCrud Entete="Classe" Chemin="Classe" Largeur="140" /&gt;
+                &lt;crud:ColonneCrud Entete="Montant" Chemin="MontantAffiche" Largeur="110" /&gt;
+            &lt;/x:Array&gt;
+        &lt;/crud:PageCrud.Colonnes&gt;
 
-            &lt;ui:DataGrid ItemsSource="{Binding Lignes}"
-                         SelectedItem="{Binding LigneSelectionnee, Mode=TwoWay}"
-                         AutoGenerateColumns="False" IsReadOnly="True"
-                         SelectionMode="Single"&gt;
-                &lt;ui:DataGrid.Columns&gt;
-                    &lt;DataGridTextColumn Header="Nom" Binding="{Binding Nom}" Width="*" /&gt;
-                    &lt;DataGridTextColumn Header="Classe" Binding="{Binding Classe}" Width="140" /&gt;
-                    &lt;DataGridTextColumn Header="Montant" Binding="{Binding Montant}" Width="110" /&gt;
-                &lt;/ui:DataGrid.Columns&gt;
-            &lt;/ui:DataGrid&gt;
-        &lt;/DockPanel&gt;
-
-        &lt;ui:Card Grid.Column="1" Padding="18" VerticalAlignment="Top"&gt;
+        &lt;crud:PageCrud.ContenuFormulaire&gt;
             &lt;StackPanel&gt;
-                &lt;TextBlock Text="Fiche élève" FontSize="15" FontWeight="SemiBold" /&gt;
+                &lt;TextBlock Text="Nom" FontSize="12" Margin="0,16,0,4"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" /&gt;
+                &lt;ui:TextBox Text="{Binding Nom, UpdateSourceTrigger=PropertyChanged}" /&gt;
 
-                &lt;ui:TextBox Margin="0,12,0,0"
-                            Text="{Binding Nom, UpdateSourceTrigger=PropertyChanged}" /&gt;
+                &lt;TextBlock Text="Classe" FontSize="12" Margin="0,12,0,4"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" /&gt;
+                &lt;ui:TextBox Text="{Binding Classe, UpdateSourceTrigger=PropertyChanged}" /&gt;
 
-                &lt;ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Margin="0,12,0,0"
-                            Message="{Binding MessageErreur}"
-                            Visibility="{Binding MessageErreur,
-                                Converter={StaticResource TexteVersVisibilite}}" /&gt;
-
-                &lt;ui:Button Appearance="Primary" Content="Enregistrer"
-                           Command="{Binding EnregistrerCommand}"
-                           IsEnabled="{Binding BoutonEnregistrerActif}"
-                           HorizontalAlignment="Stretch" Margin="0,18,0,0" /&gt;
+                &lt;TextBlock Text="Montant" FontSize="12" Margin="0,12,0,4"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" /&gt;
+                &lt;ui:TextBox Text="{Binding Montant, UpdateSourceTrigger=PropertyChanged}" /&gt;
             &lt;/StackPanel&gt;
-        &lt;/ui:Card&gt;
-    &lt;/Grid&gt;
+        &lt;/crud:PageCrud.ContenuFormulaire&gt;
+    &lt;/crud:PageCrud&gt;
 &lt;/UserControl&gt;</code></pre>
 
-    <p>Code-behind minimal : le <code>DataContext</code> vient du shell, la vue se contente de charger.</p>
+    <p>Le code-behind reste celui du socle : il charge l'écran, rien de plus.</p>
 
-    <pre><code>using System.Windows.Controls;
-using Framework.WPF.ViewModels;
-
-namespace Framework.WPF.Views;
-
-public partial class EleveView : UserControl
+    <pre><code>public partial class EleveView : UserControl
 {
     public EleveView()
     {
         InitializeComponent();
 
-        Loaded += async (_, _) =&gt;
+        Loaded += async (sender, e) =&gt;
         {
-            if (DataContext is EleveViewModel eleve)
+            if (DataContext is EleveViewModel eleves)
             {
-                await eleve.ChargerAsync();
+                await eleves.ChargerAsync();
             }
         };
     }
 }</code></pre>
+
+    <div class="warn">
+      <b class="t">Deux pièges du contenu injecté</b>
+      <p><b>Pas de <code>x:Name</code></b> dans <code>ContenuFormulaire</code> : la zone de contenu est une
+        portée de noms séparée, et le compilateur XAML refuse (<code>MC3093</code>). Pour un mot de passe,
+        utilisez <code>Controls/ChampSecret</code> : deux propriétés attachées
+        (<code>ChampSecret.Valeur</code>, <code>ChampSecret.Jeton</code>) font le pont avec le ViewModel et
+        effacent le champ quand la génération change.</p>
+      <p><b>Les colonnes</b> s'écrivent en <code>x:Array</code> de <code>ColonneCrud</code> ; une
+        <code>DataGridColumn</code> ne se partage pas entre deux grilles, <code>PageCrud</code> en fabrique
+        une neuve à chaque changement.</p>
+    </div>
 
     <h3 id="etape-branchements">9.7 · Les quatre branchements</h3>
 
@@ -1305,6 +1223,21 @@ public async Task UnAutrePosteToucheLaTable_LaListeSeRecharge()
             <td><code>produit.json</code> est la seule source à l'exécution ;
               <code>Directory.Build.props</code> ne porte que le nom d'assembly, et
               <code>ProduitIdentiteTests</code> compare les deux.</td>
+          </tr>
+          <tr>
+            <td><code>x:Name</code> dans un contenu posé sur une propriété d'un <code>UserControl</code></td>
+            <td><code>MC3093</code> : portée de noms déjà inscrite</td>
+            <td>Pas de nom dans la zone de contenu ; pour un secret, <code>ChampSecret</code> (propriétés attachées).</td>
+          </tr>
+          <tr>
+            <td>Recherche d'écran sur une base sans <code>unaccent</code></td>
+            <td><code>42883: function unaccent(text) does not exist</code></td>
+            <td>Migration <code>RechercheSansAccent</code> appliquée (<code>dotnet ef database update</code>).</td>
+          </tr>
+          <tr>
+            <td>Page demandée au-delà des bornes après une suppression distante</td>
+            <td>Liste vide alors que des lignes existent</td>
+            <td><code>PagedAsync</code> ramène la dernière page réelle avant le découpage.</td>
           </tr>
         </tbody>
       </table>

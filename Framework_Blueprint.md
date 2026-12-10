@@ -105,6 +105,7 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
 |---|---|---|
 | Core | `IEntity`, `IAuditableEntity`, `ISoftDeletableEntity` | conventions de domaine reconnues par l'interceptor d'audit : `CreatedAt/CreatedBy`, `UpdatedAt/UpdatedBy`, `DeletedAt/DeletedBy` — l'auteur est une chaîne **libre**, c'est la session qui le fournit |
 | Core | `IGenericRepository<T>`, `IUnitOfWork` | dépôts génériques + frontière d'écriture unique |
+| Core | `PagedRequete<T>`, `IPagedResult<T>` / `PagedResult<T>`, `RechercheTexte` | **pagination serveur** : filtre texte, tri, `COUNT` et découpage dans la requête ; un total toujours visible, une page hors bornes ramenée sur la dernière. `RechercheTexte` donne la même règle casse/accents en mémoire |
 | Core | `SchemaNonInstalleException` | « base joignable, tables absentes » n'est **pas** une panne réseau : diagnostic distinct, message porteur, sans aucun élément de connexion |
 | Core | `ISyncNotificationService`, `SyncNotificationDto` | contrat temps réel inter-postes |
 | Core | `INavigationService`, `IThemeService`, `IAuthService`, `IHorloge`, `ISettingsService`, `IAlertService`, `ILicenseService` | transverses sans référence UI/DB |
@@ -114,7 +115,7 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
 | Core | `PasswordHasher` | PBKDF2-SHA256 150 000 itérations, temps constant |
 | Data | `FrameworkDbContext` | clés = `Id`, configurations par assembly, filtre global de suppression logique, colonnes d'auteur de **toutes** les entités bornées à `varchar(64)` |
 | Data | `AuditSaveChangesInterceptor` | **une seule source pour l'audit** : chaque écriture est datée *et* signée par la session courante, un `Remove` devient une radiation nommée (jamais une fausse modification), les heures viennent d'`IHorloge`, et le tout est branché par `AddFrameworkData` — un contexte monté à la main ne trace plus rien |
-| Data | `GenericRepository<T>`, `UnitOfWork` | contexte privé par UoW, `ExecuteInTransactionAsync` sous `CreateExecutionStrategy` |
+| Data | `GenericRepository<T>`, `UnitOfWork` | contexte privé par UoW, `ExecuteInTransactionAsync` sous `CreateExecutionStrategy` ; `PagedAsync` traduit le filtre en `unaccent(colonne) ILIKE '%motif%'` (PostgreSQL) et laisse le découpage au serveur |
 | Data | `PostgresConnectionResolver` | chaîne de connexion **source unique**, `Actualiser()` à chaud après assistant, test par SQLSTATE en message français, `GarantirBaseAsync` (whitelist du nom de base) |
 | Data | `PostgresSyncListener` | LISTEN/NOTIFY hors pool, battement de cœur 30 s, backoff 1→30 s, anti-écho `sender` |
 | Data | `SyncNotifySql` | fonction plpgsql + trigger AFTER I/U/D par table |
@@ -136,7 +137,8 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
 | WPF | `ThemeService` / `NavigationService` / `ShellViewModel` | thème à chaud + accent persisté ; pile de types résolue en DI ; sidebar **filtrée par les droits de la session**, recalculée à chaque changement de personne |
 | WPF | `ConnectionConfigWindow` | **assistant réseau autonome** : test, création de base, enregistrement — premier écran d'un poste neuf |
 | WPF | `DroitsViewModel` + `DroitsView` | écran « Rôles et permissions » : la matrice déroulée, la session courante marquée, les rôles déclarés qui ne mènent à aucun écran signalés, et la ligne « Porté par : 1 compte : stage » qui rattache chaque rôle aux comptes du poste sous `comptes.consulter` (refus → « comptes non listés ici », jamais un « 0 » inventé) |
-| WPF | `ExempleViewModel` + `ExempleView` | **écran CRUD de référence** : liste filtrable, formulaire, suppression logique, Unit of Work par opération, recharge sur notification d'un autre poste, **boutons grisés par le droit ET par l'état** |
+| WPF | `CrudViewModelBase<TEntite, TLigne>` + `Controls/PageCrud` | **base d'écran CRUD** : chargement paginé, recherche, sélection, sauvegarde, suppression, droits `Peut`/`Exiger`, recharge sur notification (nom de table **déduit du modèle EF**), messages ; le contrôle porte l'en-tête, la recherche, la grille, la pagination et la carte de formulaire (`ColonneCrud[]` + `ContenuFormulaire`). `ChampSecret` fait le pont `PasswordBox` ↔ ViewModel sans `x:Name` |
+| WPF | `ExempleViewModel` + `ExempleView` | **écran CRUD de référence**, réduit à sa déclaration : entité, ligne, droits, champs, `CreerEntite`/`Appliquer` — le reste vient de la base |
 | WPF | `ComptesViewModel` + `ComptesView` + `CompteLigne` | **écran de gestion des comptes** (EF-11) : créer un compte, changer un rôle, désactiver, lever un gel — sans SQL. Empreinte de mot de passe jamais remontée à la vue, liste de rôles fermée par la matrice, identifiant dupliqué refusé avant l'index unique, et **impossibilité de verrouiller sa propre session** (rôle, désactivation, suppression du compte courant refusés) |
 | Tests | `Framework.Tests` | hachage, chiffrement (fichier + DPAPI), licence/HWID complète, réglages, CSV/PDF, resolver + assistant, `AuthService` (gel inclus) sur EF InMemory, fabrique de conception (migrations), écran CRUD de référence, **matrice RBAC + `AutorisationService` + gates des écrans** (dont l'écran Comptes : empreinte seule à la création, gardes du compte courant, gel, suppression logique), **interceptor d'audit** (création signée, dernier éditeur nommé, radiation qui ne se déguise pas en modification, hors-session, `IsModified` espionné au moment du save, et preuve négative : un contexte monté à la main ne trace rien) |
 | CI | `.github/workflows/framework-ci.yml` | windows-latest : Release build + 213 tests sur tout push touchant le framework |
@@ -258,9 +260,8 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
   rend le message invisible. Le patron « recharger dans le `finally` » terminait
   sur « n lignes affichées » et écrasait « 1 compte désactivé » : le bouton
   avait bien travaillé, l'écran affirmait le contraire. D'où `resultat` local +
-  `clore(resultat)` appelé **après** le rechargement. Le même aveuglement reste
-  dans `ExempleViewModel`, non corrigé ici parce que sa relecture est reportée
-  par l'exploitant.
+  `clore(resultat)` appelé **après** le rechargement. Depuis P2, ce patron vit
+  une seule fois dans `CrudViewModelBase` : aucun écran ne peut plus l'oublier.
 - **Un écran d'administration ne doit pas pouvoir se couper sa propre branche** :
   sans garde, un Administrateur peut se rétrograder, se désactiver ou se
   supprimer depuis sa propre session — et perd l'accès à l'écran qui aurait
@@ -308,7 +309,9 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
   `module.verbe`) et décide qui tient `*`. `CompteEntity.Role` reste une chaîne
   libre : c'est la matrice qui lui donne une valeur, et un rôle qu'elle ne
   connaît pas ne donne accès à rien — l'écran « Rôles et permissions » le dit.
-- **Écrans CRUD** : le shell fournit la mécanique et **un écran de référence**
+- **Écrans CRUD** : tout passe par `CrudViewModelBase<TEntite, TLigne>` et
+  `PageCrud` — un écran métier ne réécrit ni la portée DI, ni les gardes, ni la
+  synchro. Le shell fournit en plus **un écran de référence**
   (`ExempleViewModel` + `ExempleView` + `ExempleEntity` + sa ligne dans la
   migration `Initial`). Le produit le copie, le renomme, puis supprime les
   trois fichiers et la table `Exemples` dès sa première vraie table métier.

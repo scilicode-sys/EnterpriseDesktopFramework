@@ -1,15 +1,12 @@
-using System.Collections.ObjectModel;
+using System.Linq.Expressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.Mvvm.Messaging;
 using Framework.Core.Auth;
 using Framework.Core.Data;
 using Framework.Core.Notifications;
 using Framework.Core.Rbac;
 using Framework.Core.Security;
-using Framework.Core.Sync;
 using Framework.Data.Entities;
-using Framework.WPF.Messages;
 using Framework.WPF.Models;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,36 +14,30 @@ namespace Framework.WPF.ViewModels;
 
 /// <summary>
 /// Écran « Comptes » : un Administrateur crée, inactive, change le rôle et dégèle
-/// un compte **sans toucher à SQL**. Il reprend mécaniquement l'écran CRUD de
-/// référence — portée DI par écriture, <see cref="IAutorisationService.Exiger"/>
-/// comme vraie garde, rechargement sur notification d'un autre poste.
+/// un compte **sans toucher à SQL**. Il repose sur
+/// <see cref="CrudViewModelBase{TEntite, TLigne}"/> : portée DI par écriture,
+/// <see cref="IAutorisationService.Exiger"/> comme vraie garde, rechargement sur
+/// notification d'un autre poste.
 /// </summary>
 /// <remarks>
-/// Deux gardes n'existent pas sur l'écran de référence et sont ici indispensables :
-/// changer son propre rôle, ou désactiver / supprimer le compte dont ce poste tient
-/// la session, vide la barre latérale sans laisser de retour possible. Le verrouillage
-/// par l'écran lui-même serait un défaut de conception, pas une protection.
+/// Trois gardes s'ajoutent à la base, et elles sont indispensables : changer son
+/// propre rôle, désactiver ou supprimer le compte dont ce poste tient la session
+/// vide la barre latérale sans laisser de retour possible.
 /// </remarks>
-public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEntityChangedMessage>
+public partial class ComptesViewModel : CrudViewModelBase<CompteEntity, CompteLigne>
 {
-    private const string NomTable = "Comptes";
-
-    /// <summary>Plancher posé ici, pas en base : un compte créé depuis l'écran doit être assez solide pour tenir l'anti-force-brute.</summary>
+    /// <summary>Plancher posé ici, pas en base : le compte doit tenir l'anti-force-brute.</summary>
     private const int TailleMinimaleMotDePasse = 8;
 
-    private readonly IServiceScopeFactory _portes;
-    private readonly IAlertService _alertes;
-    private readonly IAutorisationService _autorisation;
+    private static readonly IReadOnlyList<Expression<Func<CompteEntity, string?>>> Champs =
+    [
+        c => c.Username,
+        c => c.NomComplet,
+        c => c.Role,
+    ];
+
     private readonly IAuthService _auth;
     private readonly IMatriceRoles _matrice;
-
-    public ObservableCollection<CompteLigne> Lignes { get; } = new();
-
-    [ObservableProperty]
-    private string _filtre = string.Empty;
-
-    [ObservableProperty]
-    private CompteLigne? _ligneSelectionnee;
 
     [ObservableProperty]
     private string _identifiant = string.Empty;
@@ -67,23 +58,49 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
     [ObservableProperty]
     private bool _actif = true;
 
-    [ObservableProperty]
-    private bool _estEnEdition;
-
-    [ObservableProperty]
-    private bool _estOccupe;
-
-    [ObservableProperty]
-    private string _messageErreur = string.Empty;
-
-    [ObservableProperty]
-    private string _etat = "Prêt.";
-
     /// <summary>Porte de nettoyage des deux PasswordBox : la vue l'écoute, le mot de passe ne se lie pas.</summary>
     [ObservableProperty]
     private int _generationMotDePasse;
 
-    public int Total => Lignes.Count;
+    public ComptesViewModel(
+        IServiceScopeFactory portes,
+        IAlertService alertes,
+        IAutorisationService autorisation,
+        IAuthService auth,
+        IMatriceRoles matrice)
+        : base(portes, alertes, autorisation)
+    {
+        _auth = auth;
+        _matrice = matrice;
+    }
+
+    public override string TitreEcran => "Comptes";
+
+    public override string SousTitreEcran
+        => "Créer un compte, changer un rôle, activer ou désactiver, lever un gel — sans SQL.";
+
+    public override string DroitConsulter => Droits.ComptesConsulter;
+
+    public override string DroitModifier => Droits.ComptesGerer;
+
+    public override string DroitSupprimer => Droits.ComptesGerer;
+
+    protected override string TitreCreation => "Créer un compte";
+
+    protected override string TitreModification => "Modifier le compte";
+
+    protected override string EtatNouveau => "Nouveau compte.";
+
+    protected override string LibelleSupprimer => "Supprimer le compte";
+
+    protected override string MessageSelectionSuppression => "Sélectionnez un compte à supprimer.";
+
+    /// <summary>Le droit unique de l'écran, nommé comme avant la base générique.</summary>
+    public bool PeutGerer => PeutModifier;
+
+    public bool BoutonBasculerActif => EstEnEdition && PeutGerer;
+
+    public bool BoutonDegelerActif => EstEnEdition && PeutGerer && LigneSelectionnee?.GelJusqua is not null;
 
     /// <summary>Rôles proposés au choix : uniquement ceux déclarés dans la matrice.</summary>
     public IReadOnlyList<string> Roles => _matrice.Roles
@@ -92,158 +109,122 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
         .Select(role => role.Cle)
         .ToList();
 
-    public string LibelleFormulaire => EstEnEdition ? "Modifier le compte" : "Créer un compte";
-
-    /// <summary>Texte du champ mot de passe : la règle n'est pas la même à la création et à la modification.</summary>
+    /// <summary>Texte du champ mot de passe : la règle n'est pas la même en création et en modification.</summary>
     public string ConsigneMotDePasse => EstEnEdition
         ? "Laissez vide pour conserver le mot de passe actuel."
         : $"{TailleMinimaleMotDePasse} caractères minimum.";
 
-    public bool PeutGerer => _autorisation.Peut(Droits.ComptesGerer);
+    protected override IReadOnlyList<Expression<Func<CompteEntity, string?>>> ChampsFiltrables => Champs;
 
-    public bool BoutonEnregistrerActif => !EstOccupe && PeutGerer;
-
-    public bool BoutonBasculerActif => EstEnEdition && PeutGerer;
-
-    public bool BoutonSupprimerActif => EstEnEdition && PeutGerer;
-
-    public bool BoutonDegelerActif => EstEnEdition && PeutGerer && LigneSelectionnee?.GelJusqua is not null;
-
-    public ComptesViewModel(
-        IServiceScopeFactory portes,
-        IAlertService alertes,
-        IAutorisationService autorisation,
-        IAuthService auth,
-        IMatriceRoles matrice)
+    protected override Expression<Func<CompteEntity, CompteLigne>> Projection
     {
-        _portes = portes;
-        _alertes = alertes;
-        _autorisation = autorisation;
-        _auth = auth;
-        _matrice = matrice;
-
-        WeakReferenceMessenger.Default.Register(this);
-    }
-
-    /// <summary>Appelé par la vue à son chargement.</summary>
-    public Task ChargerAsync() => rechargerAsync();
-
-    [RelayCommand]
-    private Task RechargerAsync() => rechargerAsync();
-
-    [RelayCommand]
-    private void Nouveau()
-    {
-        LigneSelectionnee = null;
-        EstEnEdition = false;
-        Identifiant = string.Empty;
-        NomComplet = string.Empty;
-        RoleSelectionne = _matrice.Connait(_autorisation.RoleCourant)
-            ? _autorisation.RoleCourant!
-            : MatriceParDefaut.Utilisateur;
-        Actif = true;
-        MessageErreur = string.Empty;
-        Etat = "Nouveau compte.";
-        GenerationMotDePasse++;
-    }
-
-    [RelayCommand]
-    private async Task EnregistrerAsync()
-    {
-        if (!valider())
+        get
         {
+            // La projection s'exécute en mémoire, après le découpage : elle peut lire
+            // la session de ce poste sans qu'EF ait à la traduire en SQL.
+            var session = _auth.CurrentUser;
+            return c => new CompteLigne(
+                c.Id, c.Username, c.NomComplet, c.Role, c.Actif,
+                c.EchecsConsecutifs, c.GelJusqua, c.UpdatedAt ?? c.CreatedAt,
+                session != null && session.Id == c.Id);
+        }
+    }
+
+    protected override Func<IQueryable<CompteEntity>, IOrderedQueryable<CompteEntity>> Tri
+        => requete => requete.OrderBy(c => c.Username);
+
+    protected override Guid IdDe(CompteLigne ligne) => ligne.Id;
+
+    protected override string DescriptionDe(CompteLigne ligne) => ligne.Username;
+
+    protected override string DescriptionEntite(CompteEntity entite) => entite.Username;
+
+    protected override string MessageCreation(CompteEntity entite)
+        => $"« {entite.Username} » créé avec le rôle « {entite.Role} ».";
+
+    protected override string MessageModification(CompteEntity entite)
+        => $"« {entite.Username} » enregistré.";
+
+    protected override string MessageSuppression(CompteEntity entite)
+        => $"« {entite.Username} » supprimé : il ne peut plus se connecter.";
+
+    protected override CompteEntity CreerEntite() => new();
+
+    protected override void Appliquer(CompteEntity cible)
+    {
+        cible.Username = Identifiant.Trim();
+        cible.NomComplet = NomComplet.Trim();
+        cible.Role = RoleSelectionne;
+        cible.Actif = Actif;
+
+        if (string.IsNullOrEmpty(MotDePasse))
+        {
+            // Le hash n'est jamais remonté vers la vue : champ vide veut dire « conserver ».
             return;
         }
 
+        cible.PasswordHash = PasswordHasher.Hash(MotDePasse);
+
+        // Un mot de passe posé depuis cet écran est un mot de passe choisi : le gel
+        // et les échecs accumulés sous l'ancien n'ont plus de raison d'être.
+        cible.EchecsConsecutifs = 0;
+        cible.GelJusqua = null;
+    }
+
+    protected override void ViderFormulaire()
+    {
+        Identifiant = string.Empty;
+        NomComplet = string.Empty;
+        RoleSelectionne = _matrice.Connait(Autorisation.RoleCourant)
+            ? Autorisation.RoleCourant!
+            : MatriceParDefaut.Utilisateur;
+        MotDePasse = string.Empty;
+        Confirmation = string.Empty;
+        Actif = true;
+        GenerationMotDePasse++;
+    }
+
+    protected override void ChargerFormulaire(CompteLigne ligne)
+    {
+        Identifiant = ligne.Username;
+        NomComplet = ligne.NomComplet;
+        RoleSelectionne = ligne.Role;
+        Actif = ligne.Actif;
+        MotDePasse = string.Empty;
+        Confirmation = string.Empty;
+        GenerationMotDePasse++;
+
+        OnPropertyChanged(nameof(BoutonDegelerActif));
+    }
+
+    protected override async Task<bool> VerifierAvantEcritureAsync(
+        IUnitOfWork travail,
+        CompteEntity? existante,
+        CancellationToken cancellationToken)
+    {
         var username = Identifiant.Trim();
-        var nomComplet = NomComplet.Trim();
-        var role = RoleSelectionne;
-        var motDePasse = MotDePasse;
-        var id = LigneSelectionnee?.Id;
-        string? resultat = null;
+        var homonymes = await travail.Repository<CompteEntity>()
+            .FindAsync(c => c.Username == username, cancellationToken);
 
-        try
+        if (homonymes.Any(c => c.Id != existante?.Id))
         {
-            _autorisation.Exiger(Droits.ComptesGerer);
-
-            EstOccupe = true;
-            MessageErreur = string.Empty;
-
-            await using var portee = _portes.CreateAsyncScope();
-            var unTravail = portee.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var depot = unTravail.Repository<CompteEntity>();
-
-            var homonymes = await depot.FindAsync(c => c.Username == username);
-
-            if (homonymes.Any(c => c.Id != id))
-            {
-                MessageErreur = $"L'identifiant « {username} » est déjà porté par un compte.";
-                return;
-            }
-
-            if (id is null)
-            {
-                await depot.AddAsync(new CompteEntity
-                {
-                    Username = username,
-                    NomComplet = nomComplet,
-                    Role = role,
-                    PasswordHash = PasswordHasher.Hash(motDePasse),
-                    Actif = Actif,
-                });
-
-                resultat = $"« {username} » créé avec le rôle « {role} ».";
-            }
-            else
-            {
-                var existant = await depot.GetByIdAsync(id.Value);
-
-                if (existant is null)
-                {
-                    MessageErreur = "Ce compte a disparu de la base (supprimé entre-temps).";
-                    return;
-                }
-
-                existant.Username = username;
-                existant.NomComplet = nomComplet;
-                existant.Role = role;
-                existant.Actif = Actif;
-
-                if (!string.IsNullOrEmpty(motDePasse))
-                {
-                    existant.PasswordHash = PasswordHasher.Hash(motDePasse);
-
-                    // Un mot de passe posé depuis cet écran est un mot de passe choisi :
-                    // le gel et les échecs accumulés sous l'ancien n'ont plus de raison d'être.
-                    existant.EchecsConsecutifs = 0;
-                    existant.GelJusqua = null;
-                }
-
-                resultat = $"« {username} » enregistré.";
-            }
-
-            await unTravail.SaveChangesAsync();
-            Nouveau();
+            MessageErreur = $"L'identifiant « {username} » est déjà porté par un compte.";
+            return false;
         }
-        catch (AutorisationRefuseeException)
+
+        return true;
+    }
+
+    protected override Task<bool> VerifierAvantSuppressionAsync(CompteLigne cible)
+    {
+        if (EstLeCompteCourant(cible.Id))
         {
-            MessageErreur = Refus("enregistrer un compte");
+            MessageErreur = "Impossible de supprimer le compte dont ce poste tient la session : "
+                + "l'amorce du premier compte est fermée, seul SQL pourrait rouvrir le déploiement.";
+            return Task.FromResult(false);
         }
-        catch (ConflitEntrePostesException ex)
-        {
-            MessageErreur = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            MessageErreur = "Enregistrement impossible. Réessayez.";
-            _alertes.Error(ex.Message);
-        }
-        finally
-        {
-            EstOccupe = false;
-            await rechargerAsync();
-            clore(resultat);
-        }
+
+        return Task.FromResult(true);
     }
 
     [RelayCommand]
@@ -261,7 +242,7 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
 
         try
         {
-            _autorisation.Exiger(Droits.ComptesGerer);
+            Autorisation.Exiger(Droits.ComptesGerer);
 
             if (EstLeCompteCourant(cible.Id))
             {
@@ -273,9 +254,9 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
             EstOccupe = true;
             MessageErreur = string.Empty;
 
-            await using var portee = _portes.CreateAsyncScope();
-            var unTravail = portee.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var depot = unTravail.Repository<CompteEntity>();
+            await using var portee = Portes.CreateAsyncScope();
+            var travail = portee.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var depot = travail.Repository<CompteEntity>();
 
             var entite = await depot.GetByIdAsync(cible.Id);
 
@@ -286,13 +267,12 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
             }
 
             entite.Actif = !entite.Actif;
-            await unTravail.SaveChangesAsync();
+            await travail.SaveChangesAsync();
 
             resultat = $"« {entite.Username} » "
                        + (entite.Actif
                            ? "activé : il peut de nouveau se connecter."
                            : "désactivé : sa connexion est désormais refusée.");
-            Nouveau();
         }
         catch (AutorisationRefuseeException)
         {
@@ -305,13 +285,16 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
         catch (Exception ex)
         {
             MessageErreur = "Opération impossible. Réessayez.";
-            _alertes.Error(ex.Message);
+            Alertes.Error(ex.Message);
         }
         finally
         {
             EstOccupe = false;
-            await rechargerAsync();
-            clore(resultat);
+            await ChargerAsync();
+            if (resultat is not null)
+            {
+                Etat = resultat;
+            }
         }
     }
 
@@ -330,14 +313,14 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
 
         try
         {
-            _autorisation.Exiger(Droits.ComptesGerer);
+            Autorisation.Exiger(Droits.ComptesGerer);
 
             EstOccupe = true;
             MessageErreur = string.Empty;
 
-            await using var portee = _portes.CreateAsyncScope();
-            var unTravail = portee.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var depot = unTravail.Repository<CompteEntity>();
+            await using var portee = Portes.CreateAsyncScope();
+            var travail = portee.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var depot = travail.Repository<CompteEntity>();
 
             var entite = await depot.GetByIdAsync(cible.Id);
 
@@ -348,14 +331,12 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
             }
 
             // Le gel de l'anti-force-brute se lève tout seul en soixante secondes ;
-            // ce bouton n'est pas une porte dérobée, il évite à l'exploitant d'écrire
-            // un UPDATE sur une table qu'un écran sait désormais tenir.
+            // ce bouton évite à l'exploitant d'écrire un UPDATE sur cette table.
             entite.EchecsConsecutifs = 0;
             entite.GelJusqua = null;
-            await unTravail.SaveChangesAsync();
+            await travail.SaveChangesAsync();
 
             resultat = $"« {entite.Username} » dégagé de son gel : il peut retenter une connexion.";
-            Nouveau();
         }
         catch (AutorisationRefuseeException)
         {
@@ -368,149 +349,29 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
         catch (Exception ex)
         {
             MessageErreur = "Opération impossible. Réessayez.";
-            _alertes.Error(ex.Message);
+            Alertes.Error(ex.Message);
         }
         finally
         {
             EstOccupe = false;
-            await rechargerAsync();
-            clore(resultat);
-        }
-    }
-
-    [RelayCommand]
-    private async Task SupprimerAsync()
-    {
-        var cible = LigneSelectionnee;
-
-        if (cible is null)
-        {
-            MessageErreur = "Sélectionnez un compte à supprimer.";
-            return;
-        }
-
-        string? resultat = null;
-
-        try
-        {
-            _autorisation.Exiger(Droits.ComptesGerer);
-
-            if (EstLeCompteCourant(cible.Id))
+            await ChargerAsync();
+            if (resultat is not null)
             {
-                MessageErreur = "Impossible de supprimer le compte dont ce poste tient la session : "
-                    + "l'amorce du premier compte est fermée, seul SQL pourrait rouvrir le déploiement.";
-                return;
+                Etat = resultat;
             }
-
-            EstOccupe = true;
-            MessageErreur = string.Empty;
-
-            await using var portee = _portes.CreateAsyncScope();
-            var unTravail = portee.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var depot = unTravail.Repository<CompteEntity>();
-
-            var entite = await depot.GetByIdAsync(cible.Id);
-
-            if (entite is null)
-            {
-                MessageErreur = "Ce compte a déjà été supprimé.";
-                return;
-            }
-
-            // Remove n'efface rien : la convention du contexte convertit le DELETE
-            // en IsDeleted = true, et le filtre global la cache à toute requête.
-            depot.Remove(entite);
-            await unTravail.SaveChangesAsync();
-
-            resultat = $"« {cible.Username} » supprimé : il ne peut plus se connecter.";
-            Nouveau();
-        }
-        catch (AutorisationRefuseeException)
-        {
-            MessageErreur = Refus("supprimer un compte");
-        }
-        catch (ConflitEntrePostesException ex)
-        {
-            MessageErreur = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            MessageErreur = "Suppression impossible. Réessayez.";
-            _alertes.Error(ex.Message);
-        }
-        finally
-        {
-            EstOccupe = false;
-            await rechargerAsync();
-            clore(resultat);
         }
     }
 
-    public void Receive(ExternalEntityChangedMessage message)
+    protected override void EcranModifie()
     {
-        System.Windows.Application.Current?.Dispatcher.BeginInvoke(
-            async () => await ReactualiserSiNotreTableAsync(message.Notification));
-    }
-
-    /// <summary>
-    /// Half de <see cref="Receive"/> : la partie testable, découplée du Dispatcher WPF.
-    /// C'est par cette méthode que l'exploitant vérifie le critère « un poste ouvert
-    /// voit la liste des comptes bouger quand un autre les a modifiés ».
-    /// </summary>
-    public async Task ReactualiserSiNotreTableAsync(SyncNotificationDto notification)
-    {
-        if (!string.Equals(notification.Table, NomTable, StringComparison.Ordinal) || EstOccupe)
-        {
-            return;
-        }
-
-        await rechargerAsync();
-        Etat = "Liste rechargée : un autre poste a modifié la table « Comptes ».";
-    }
-
-    partial void OnEstOccupeChanged(bool value)
-    {
-        OnPropertyChanged(nameof(BoutonEnregistrerActif));
         OnPropertyChanged(nameof(BoutonBasculerActif));
         OnPropertyChanged(nameof(BoutonDegelerActif));
-        OnPropertyChanged(nameof(BoutonSupprimerActif));
-    }
-
-    partial void OnEstEnEditionChanged(bool value)
-    {
         OnPropertyChanged(nameof(ConsigneMotDePasse));
-        OnPropertyChanged(nameof(BoutonBasculerActif));
-        OnPropertyChanged(nameof(BoutonDegelerActif));
-        OnPropertyChanged(nameof(BoutonSupprimerActif));
     }
 
-    partial void OnLigneSelectionneeChanged(CompteLigne? value)
-    {
-        if (value is null)
-        {
-            EstEnEdition = false;
-            OnPropertyChanged(nameof(LibelleFormulaire));
-            return;
-        }
+    partial void OnActifChanged(bool value) => EcranModifie();
 
-        EstEnEdition = true;
-        MessageErreur = string.Empty;
-        Identifiant = value.Username;
-        NomComplet = value.NomComplet;
-        RoleSelectionne = value.Role;
-        Actif = value.Actif;
-
-        // Le hash n'est jamais remonté vers la vue ; le champ reste vide, et vide
-        // veut dire « conserver » côté modification.
-        MotDePasse = string.Empty;
-        Confirmation = string.Empty;
-        GenerationMotDePasse++;
-
-        OnPropertyChanged(nameof(LibelleFormulaire));
-        OnPropertyChanged(nameof(BoutonDegelerActif));
-    }
-
-    private bool valider()
+    protected override bool Valider()
     {
         MessageErreur = string.Empty;
 
@@ -594,85 +455,4 @@ public partial class ComptesViewModel : ObservableObject, IRecipient<ExternalEnt
     /// <summary>La session de CE poste, lue à l'instant où la garde décide — pas la ligne chargée à l'écran.</summary>
     private bool EstLeCompteCourant(Guid id)
         => _auth.CurrentUser is { } utilisateur && utilisateur.Id == id;
-
-    /// <summary>
-    /// Rend l'écran à l'opération qui vient de réussir : <see cref="rechargerAsync"/>
-    /// termine en écrivant son comptage dans <c>Etat</c>, ce qui effacerait la trace
-    /// de ce que l'exploitant a fait s'il ne restait que « 3 comptes affichés ».
-    /// </summary>
-    private void clore(string? resultat)
-    {
-        if (resultat is not null)
-        {
-            Etat = resultat;
-        }
-    }
-
-    /// <summary>Phrase d'écran d'un refus : la clef de permission reste au journal, pas au poste de travail.</summary>
-    private string Refus(string action)
-        => $"Droits insuffisants pour {action} depuis ce poste (rôle « {_autorisation.RoleCourant ?? "(hors session)"} »).";
-
-    private bool _rechargementEnCours;
-
-    private async Task rechargerAsync()
-    {
-        if (!_autorisation.Peut(Droits.ComptesConsulter))
-        {
-            Lignes.Clear();
-            OnPropertyChanged(nameof(Total));
-            Etat = Refus("consulter les comptes");
-            return;
-        }
-
-        // Le bouton « Actualiser » et la notification d'un autre poste peuvent se
-        // croiser sur une table que deux administrateurs ouvrent en même temps.
-        if (_rechargementEnCours)
-        {
-            return;
-        }
-
-        _rechargementEnCours = true;
-        var filtre = Filtre.Trim();
-        var session = _auth.CurrentUser;
-
-        try
-        {
-            await using var portee = _portes.CreateAsyncScope();
-            var unTravail = portee.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var depot = unTravail.Repository<CompteEntity>();
-
-            var trouves = string.IsNullOrEmpty(filtre)
-                ? await depot.FindAsync(_ => true)
-                : await depot.FindAsync(c =>
-                    c.Username.ToLower().Contains(filtre.ToLower())
-                    || c.NomComplet.ToLower().Contains(filtre.ToLower())
-                    || c.Role.ToLower().Contains(filtre.ToLower()));
-
-            var fraiches = trouves
-                .OrderBy(c => c.Username, StringComparer.CurrentCultureIgnoreCase)
-                .Select(c => new CompteLigne(
-                    c.Id, c.Username, c.NomComplet, c.Role, c.Actif,
-                    c.EchecsConsecutifs, c.GelJusqua, c.UpdatedAt ?? c.CreatedAt,
-                    session is not null && session.Id == c.Id))
-                .ToList();
-
-            Lignes.Clear();
-            foreach (var ligne in fraiches)
-            {
-                Lignes.Add(ligne);
-            }
-
-            OnPropertyChanged(nameof(Total));
-            Etat = $"{Lignes.Count} compte{(Lignes.Count > 1 ? "s" : "")} affiché{(Lignes.Count > 1 ? "s" : "")}.";
-        }
-        catch (Exception ex)
-        {
-            MessageErreur = "Serveur de données injoignable : la liste est restée en l'état.";
-            _alertes.Error(ex.Message);
-        }
-        finally
-        {
-            _rechargementEnCours = false;
-        }
-    }
 }

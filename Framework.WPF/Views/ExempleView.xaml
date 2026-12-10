@@ -1,62 +1,24 @@
 <UserControl x:Class="Framework.WPF.Views.ExempleView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:crud="clr-namespace:Framework.WPF.Controls">
 
-    <Grid Margin="0,0,0,16">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="340" />
-        </Grid.ColumnDefinitions>
+    <!-- Tout le chrome (en-tête, recherche, pagination, grille, card latérale) vient
+         de PageCrud ; cet écran ne déclare que ses colonnes et ses champs. -->
+    <crud:PageCrud PlaceholderFiltre="Filtrer les lignes" TexteNouveau="Nouvelle ligne">
 
-        <!-- ===================== LISTE ===================== -->
-        <DockPanel Grid.Column="0" Margin="0,0,18,0">
+        <crud:PageCrud.Colonnes>
+            <x:Array Type="{x:Type crud:ColonneCrud}">
+                <crud:ColonneCrud Entete="Libellé" Chemin="Libelle" Etoile="True" />
+                <crud:ColonneCrud Entete="Catégorie" Chemin="Categorie" Largeur="150" />
+                <crud:ColonneCrud Entete="Montant" Chemin="MontantAffiche" Largeur="110" />
+                <crud:ColonneCrud Entete="Dernière modification" Chemin="DerniereModification" Largeur="170" />
+            </x:Array>
+        </crud:PageCrud.Colonnes>
 
-            <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <ui:TextBox Grid.Column="0" PlaceholderText="Filtrer les lignes"
-                            Text="{Binding Filtre, UpdateSourceTrigger=PropertyChanged}" />
-
-                <ui:Button Grid.Column="1" Appearance="Transparent" Content="Actualiser"
-                           Margin="10,0,0,0"
-                           Command="{Binding RechargerCommand}" />
-
-                <ui:Button Grid.Column="2" Appearance="Primary" Content="Nouvelle ligne"
-                           Margin="10,0,0,0"
-                           Command="{Binding NouveauCommand}" />
-            </Grid>
-
-            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Etat}"
-                       FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-            <ui:DataGrid ItemsSource="{Binding Lignes}"
-                         SelectedItem="{Binding LigneSelectionnee, Mode=TwoWay}"
-                         AutoGenerateColumns="False" IsReadOnly="True"
-                         HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                         CanUserResizeRows="False" SelectionMode="Single">
-                <ui:DataGrid.Columns>
-                    <DataGridTextColumn Header="Libellé" Binding="{Binding Libelle}" Width="*" />
-                    <DataGridTextColumn Header="Catégorie" Binding="{Binding Categorie}" Width="150" />
-                    <DataGridTextColumn Header="Montant" Binding="{Binding MontantAffiche}" Width="110" />
-                    <DataGridTextColumn Header="Dernière modification"
-                                        Binding="{Binding DerniereModification}" Width="170" />
-                </ui:DataGrid.Columns>
-            </ui:DataGrid>
-        </DockPanel>
-
-        <!-- ===================== FORMULAIRE ===================== -->
-        <ui:Card Grid.Column="1" Padding="18" VerticalAlignment="Top">
-
+        <crud:PageCrud.ContenuFormulaire>
             <StackPanel>
-                <TextBlock Text="{Binding LibelleFormulaire}" FontSize="15" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-
                 <TextBlock Text="Libellé" FontSize="12" Margin="0,16,0,4"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <ui:TextBox Text="{Binding Libelle, UpdateSourceTrigger=PropertyChanged}" />
@@ -74,21 +36,7 @@
                 <ui:TextBox Height="64" TextWrapping="Wrap" AcceptsReturn="True"
                             VerticalScrollBarVisibility="Auto"
                             Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
-
-                <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Margin="0,12,0,0"
-                            Message="{Binding MessageErreur}"
-                            Visibility="{Binding MessageErreur, Converter={StaticResource TexteVersVisibilite}}" />
-
-                <ui:Button Appearance="Primary" Content="Enregistrer"
-                           Command="{Binding EnregistrerCommand}"
-                           HorizontalAlignment="Stretch" Margin="0,18,0,0"
-                           IsEnabled="{Binding BoutonEnregistrerActif}" />
-
-                <ui:Button Appearance="Transparent" Content="Supprimer la ligne"
-                           Command="{Binding SupprimerCommand}"
-                           HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                           IsEnabled="{Binding BoutonSupprimerActif}" />
             </StackPanel>
-        </ui:Card>
-    </Grid>
+        </crud:PageCrud.ContenuFormulaire>
+    </crud:PageCrud>
 </UserControl>

@@ -1,0 +1,106 @@
+<UserControl x:Class="Framework.WPF.Controls.PageCrud"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+
+    <!-- Le DataContext est un CrudViewModelBase : le chrome se lie à son contrat
+         (Filtre, Lignes, commandes, pagination), l'écran ne fournit que le contenu. -->
+    <Grid Margin="0,0,0,16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="360" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== LISTE ===================== -->
+        <DockPanel Grid.Column="0" Margin="0,0,18,0">
+
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                <TextBlock Text="{Binding TitreEcran}" FontSize="19" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock Text="{Binding SousTitreEcran}" FontSize="12.5" Margin="0,4,0,0"
+                           TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <ui:TextBox Grid.Column="0"
+                            PlaceholderText="{Binding PlaceholderFiltre, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Text="{Binding Filtre, UpdateSourceTrigger=PropertyChanged}" />
+
+                <ui:Button Grid.Column="1" Appearance="Transparent" Content="Actualiser"
+                           Margin="10,0,0,0"
+                           Command="{Binding RechargerCommand}" />
+
+                <ui:Button Grid.Column="2" Appearance="Primary"
+                           Content="{Binding TexteNouveau, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           Margin="10,0,0,0"
+                           Command="{Binding NouveauCommand}" />
+            </Grid>
+
+            <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="{Binding Etat}" FontSize="12" TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+                <ui:Button Grid.Column="1" Appearance="Transparent" Content="◀ Précédente"
+                           Command="{Binding PagePrecedenteCommand}"
+                           IsEnabled="{Binding BoutonPrecedenteActif}" />
+
+                <TextBlock Grid.Column="2" Text="{Binding TextePagination}" FontSize="12"
+                           Margin="12,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+                <ui:Button Grid.Column="3" Appearance="Transparent" Content="Suivante ▶"
+                           Command="{Binding PageSuivanteCommand}"
+                           IsEnabled="{Binding BoutonSuivanteActif}" />
+            </Grid>
+
+            <ui:DataGrid x:Name="Grille"
+                         ItemsSource="{Binding Lignes}"
+                         SelectedItem="{Binding LigneSelectionnee, Mode=TwoWay}"
+                         AutoGenerateColumns="False" IsReadOnly="True"
+                         HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                         CanUserResizeRows="False" SelectionMode="Single" />
+        </DockPanel>
+
+        <!-- ===================== FORMULAIRE ===================== -->
+        <ui:Card Grid.Column="1" Padding="18" VerticalAlignment="Top">
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="{Binding LibelleFormulaire}" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+
+                    <ContentPresenter
+                        Content="{Binding ContenuFormulaire, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+
+                    <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Margin="0,12,0,0"
+                                Message="{Binding MessageErreur}"
+                                Visibility="{Binding MessageErreur, Converter={StaticResource TexteVersVisibilite}}" />
+
+                    <ui:Button Appearance="Primary" Content="Enregistrer"
+                               Command="{Binding EnregistrerCommand}"
+                               HorizontalAlignment="Stretch" Margin="0,18,0,0"
+                               IsEnabled="{Binding BoutonEnregistrerActif}" />
+
+                    <ui:Button Appearance="Transparent" Content="{Binding LibelleSupprimer}"
+                               Command="{Binding SupprimerCommand}"
+                               HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                               IsEnabled="{Binding BoutonSupprimerActif}" />
+                </StackPanel>
+            </ScrollViewer>
+        </ui:Card>
+    </Grid>
+</UserControl>
