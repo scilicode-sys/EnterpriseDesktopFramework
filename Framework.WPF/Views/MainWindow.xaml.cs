@@ -17,9 +17,6 @@ public partial class MainWindow : FluentWindow
     private readonly ShellViewModel _shell;
     private readonly Dictionary<Type, NavigationViewItem> _entrees = new();
 
-    /// <summary>Garde contre la boucle sélection du menu → ViewModel → sélection du menu.</summary>
-    private bool _refletEnCours;
-
     public MainWindow(ShellViewModel shell)
     {
         InitializeComponent();
@@ -28,7 +25,6 @@ public partial class MainWindow : FluentWindow
         DataContext = shell;
 
         shell.PropertyChanged += OnShellPropertyChanged;
-        Navigation.SelectionChanged += OnNavigationSelectionChanged;
         Loaded += (sender, e) => reconstruireMenu();
     }
 
@@ -66,6 +62,10 @@ public partial class MainWindow : FluentWindow
                 },
             };
 
+            // Sans TargetPageType, le NavigationViewItem ne déclenche aucune
+            // navigation WPF-UI : c'est ce clic qui porte la navigation du shell.
+            entree.Click += OnEntreeClick;
+
             Navigation.MenuItems.Add(entree);
             _entrees[item.Cible] = entree;
         }
@@ -74,41 +74,26 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>
-    /// Le NavigationView ne laisse pas écrire sa sélection : on allume
-    /// IsActive sur l'entrée visée. C'est aussi ce que fait un clic dans le menu.
+    /// La sélection WPF-UI ne sert que de reflet : elle n'est pas écrite ici,
+    /// on allume IsActive sur l'entrée du ViewModel courant.
     /// </summary>
     private void refletSelection()
     {
         if (_shell.ItemSelectionne is not { } courant
-            || !_entrees.TryGetValue(courant.Cible, out var cible)
-            || cible.IsActive)
+            || !_entrees.TryGetValue(courant.Cible, out var cible))
         {
             return;
         }
 
-        _refletEnCours = true;
-
-        try
+        foreach (var entree in _entrees.Values)
         {
-            foreach (var entree in _entrees.Values)
-            {
-                entree.IsActive = ReferenceEquals(entree, cible);
-            }
-        }
-        finally
-        {
-            _refletEnCours = false;
+            entree.IsActive = ReferenceEquals(entree, cible);
         }
     }
 
-    private void OnNavigationSelectionChanged(object sender, RoutedEventArgs e)
+    private void OnEntreeClick(object sender, RoutedEventArgs e)
     {
-        if (_refletEnCours)
-        {
-            return;
-        }
-
-        if (Navigation.SelectedItem is NavigationViewItem { Tag: NavigationItem item })
+        if (sender is NavigationViewItem { Tag: NavigationItem item })
         {
             _shell.NaviguerCommand.Execute(item);
         }
