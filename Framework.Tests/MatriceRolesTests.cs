@@ -14,8 +14,8 @@ public class MatriceRolesTests
     private static MatriceRoles troisNiveaux() => new(new[]
     {
         new RoleDefini("Administrateur", "Administrateur", new[] { Droits.Tout }, new[] { "Editeur" }),
-        new RoleDefini("Editeur", "Editeur", new[] { Droits.ExemplesModifier }, new[] { "Lecteur" }),
-        new RoleDefini("Lecteur", "Lecteur", new[] { Droits.ExemplesConsulter }),
+        new RoleDefini("Editeur", "Editeur", new[] { Droits.ComptesGerer }, new[] { "Lecteur" }),
+        new RoleDefini("Lecteur", "Lecteur", new[] { Droits.ComptesConsulter }),
     });
 
     [Fact]
@@ -23,9 +23,9 @@ public class MatriceRolesTests
     {
         var matrice = troisNiveaux();
 
-        Assert.True(matrice.EstAccordee("Editeur", Droits.ExemplesModifier));
-        Assert.True(matrice.EstAccordee("Editeur", Droits.ExemplesConsulter));
-        Assert.False(matrice.EstAccordee("Lecteur", Droits.ExemplesModifier));
+        Assert.True(matrice.EstAccordee("Editeur", Droits.ComptesGerer));
+        Assert.True(matrice.EstAccordee("Editeur", Droits.ComptesConsulter));
+        Assert.False(matrice.EstAccordee("Lecteur", Droits.ComptesGerer));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class MatriceRolesTests
 
         Assert.True(matrice.EstAccordee("Administrateur", Droits.ComptesGerer));
         Assert.True(matrice.EstAccordee("Administrateur", "module.inconnu.verbe"));
-        Assert.True(matrice.EstAccordee("Administrateur", Droits.ExemplesConsulter));
+        Assert.True(matrice.EstAccordee("Administrateur", Droits.ComptesConsulter));
         Assert.False(matrice.EstAccordee("Lecteur", Droits.ComptesGerer));
     }
 
@@ -72,10 +72,10 @@ public class MatriceRolesTests
         var matrice = troisNiveaux();
 
         Assert.True(matrice.Connait("LECTEUR"));
-        Assert.True(matrice.EstAccordee("lecteur", "EXEMPLES.CONSULTER"));
+        Assert.True(matrice.EstAccordee("lecteur", "COMPTES.CONSULTER"));
 
         Assert.Equal(
-            new[] { Droits.ExemplesConsulter, Droits.ExemplesModifier },
+            new[] { Droits.ComptesConsulter, Droits.ComptesGerer },
             matrice.PermissionsDe("Editeur"));
     }
 
@@ -84,12 +84,12 @@ public class MatriceRolesTests
     {
         var matrice = new MatriceRoles(new[]
         {
-            new RoleDefini("Haut", "Haut", new[] { Droits.ExemplesConsulter, "comptes.consulter", Droits.ExemplesConsulter }, new[] { "Bas" }),
-            new RoleDefini("Bas", "Bas", new[] { Droits.ExemplesConsulter, "rapports.consulter" }),
+            new RoleDefini("Haut", "Haut", new[] { Droits.ComptesConsulter, "comptes.consulter", Droits.ComptesConsulter }, new[] { "Bas" }),
+            new RoleDefini("Bas", "Bas", new[] { "postes.gerer", "rapports.consulter" }),
         });
 
         Assert.Equal(
-            new[] { "comptes.consulter", Droits.ExemplesConsulter, "rapports.consulter" },
+            new[] { "comptes.consulter", "postes.gerer", "rapports.consulter" },
             matrice.PermissionsDe("Haut"));
     }
 
@@ -98,12 +98,12 @@ public class MatriceRolesTests
     {
         var matrice = new MatriceRoles(new[]
         {
-            new RoleDefini("Alpha", "Alpha", new[] { Droits.ExemplesConsulter }, new[] { "Beta" }),
-            new RoleDefini("Beta", "Beta", new[] { Droits.ExemplesModifier }, new[] { "Alpha" }),
+            new RoleDefini("Alpha", "Alpha", new[] { Droits.ComptesConsulter }, new[] { "Beta" }),
+            new RoleDefini("Beta", "Beta", new[] { Droits.ComptesGerer }, new[] { "Alpha" }),
         });
 
-        Assert.True(matrice.EstAccordee("Alpha", Droits.ExemplesModifier));
-        Assert.True(matrice.EstAccordee("Beta", Droits.ExemplesConsulter));
+        Assert.True(matrice.EstAccordee("Alpha", Droits.ComptesGerer));
+        Assert.True(matrice.EstAccordee("Beta", Droits.ComptesConsulter));
         Assert.Equal(2, matrice.PermissionsDe("Alpha").Count);
     }
 
@@ -112,7 +112,7 @@ public class MatriceRolesTests
     {
         var construire = () => new MatriceRoles(new[]
         {
-            new RoleDefini("Lecteur", "Lecteur", new[] { Droits.ExemplesConsulter }),
+            new RoleDefini("Lecteur", "Lecteur", new[] { Droits.ComptesConsulter }),
             new RoleDefini("lecteur", "Lecteur bis", new[] { Droits.RapportsConsulter }),
         });
 
@@ -125,10 +125,10 @@ public class MatriceRolesTests
     {
         var matrice = new MatriceRoles(new[]
         {
-            new RoleDefini("Solo", "Solo", new[] { Droits.ExemplesConsulter }, new[] { "Fantôme" }),
+            new RoleDefini("Solo", "Solo", new[] { Droits.ComptesConsulter }, new[] { "Fantôme" }),
         });
 
-        Assert.Equal(new[] { Droits.ExemplesConsulter }, matrice.PermissionsDe("Solo"));
+        Assert.Equal(new[] { Droits.ComptesConsulter }, matrice.PermissionsDe("Solo"));
         Assert.False(matrice.Connait("Fantôme"));
     }
 
@@ -142,15 +142,15 @@ public class MatriceRolesTests
 
         Assert.Equal(new[] { Droits.Tout }, matrice.PermissionsDe(MatriceParDefaut.Administrateur));
 
-        Assert.True(matrice.EstAccordee(MatriceParDefaut.Utilisateur, Droits.ExemplesSupprimer));
+        Assert.True(matrice.EstAccordee(MatriceParDefaut.Utilisateur, Droits.ComptesConsulter));
         // Utilisateur inherits Lecteur : il tient donc la consultation des droits.
         Assert.True(matrice.EstAccordee(MatriceParDefaut.Utilisateur, Droits.DroitsConsulter));
         Assert.False(matrice.EstAccordee(MatriceParDefaut.Utilisateur, Droits.ComptesGerer));
 
-        Assert.True(matrice.EstAccordee(MatriceParDefaut.Lecteur, Droits.ExemplesConsulter));
+        Assert.True(matrice.EstAccordee(MatriceParDefaut.Lecteur, Droits.TableauDeBordConsulter));
         Assert.True(matrice.EstAccordee(MatriceParDefaut.Lecteur, Droits.DroitsConsulter));
-        Assert.False(matrice.EstAccordee(MatriceParDefaut.Lecteur, Droits.ExemplesModifier));
-        Assert.False(matrice.EstAccordee(MatriceParDefaut.Lecteur, Droits.ExemplesSupprimer));
+        Assert.False(matrice.EstAccordee(MatriceParDefaut.Lecteur, Droits.ComptesGerer));
+        Assert.False(matrice.EstAccordee(MatriceParDefaut.Lecteur, Droits.ComptesConsulter));
     }
 
     [Fact]

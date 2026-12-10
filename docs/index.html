@@ -189,6 +189,7 @@ footer.pied{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);
     <a href="#prerequis">4 · Prérequis</a>
     <a href="#poste">5 · Configurer un poste</a>
     <a href="#renommer">5.1 · Renommer le produit</a>
+    <a href="#nouveau-projet">5.2 · Nouveau projet (script)</a>
     <a href="#migrations">6 · Migrations EF Core</a>
     <a href="#premier-compte">7 · Premier compte Admin</a>
     <a href="#verifier">8 · Vérifier l'installation</a>
@@ -233,7 +234,7 @@ footer.pied{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);
       <div class="meta">
         <span>Socle&nbsp;: <b>.NET 8 · WPF · PostgreSQL 14+</b></span>
         <span>UI&nbsp;: <b>WPF-UI 4.3.0</b></span>
-        <span>Dernier état&nbsp;: <b>P0 → P2</b> — identité produit, canal fixe, base CRUD paginée</span>
+        <span>Dernier état&nbsp;: <b>P0 → P4</b> — identité, canal fixe, base CRUD, écrans déclaratifs, générateur de projet</span>
         <span>Projets&nbsp;: <b>5</b> (Core, Data, Common, WPF, Tests)</span>
       </div>
     </header>
@@ -537,12 +538,63 @@ dotnet test          # filet du socle, EF InMemory, aucune base réelle</code></
     </div>
 
     <ul>
-      <li>Le nom des projets (<code>Framework.*</code>) et les namespaces ne changent pas : ce sont des
-        noms techniques, sans effet sur le poste.</li>
+      <li>Sans <code>-RenommerProjets</code>, le nom des projets (<code>Framework.*</code>) et les
+        namespaces ne changent pas : ce sont des noms techniques, sans effet sur le poste. Le script
+        de la section 5.2 sait les renommer d'un coup.</li>
       <li>La variable <code>FRAMEWORK_APP_NAME</code> ne sert plus qu'à forcer un autre dossier pour les
         outils EF ; l'application lit <code>produit.json</code>.</li>
       <li>Le canal de synchro ne se renomme pas par poste : c'est la constante du socle
         <code>SyncNotifySql.CanalParDefaut</code>, celle que les triggers écrivent.</li>
+    </ul>
+
+    <h3 id="nouveau-projet">Cloner le socle pour un nouveau projet</h3>
+    <p>Le script <code>tools/nouveau-projet.ps1</code> copie le socle dans un dossier voisin, propre
+      (sans <code>.git</code>, <code>bin</code>, <code>obj</code>, <code>.vs</code>), puis en fait un
+      produit : identité, base par défaut, clé HMAC neuve, dépôt Git et commit initial.</p>
+
+    <pre><code>./tools/nouveau-projet.ps1 -Nom "CabinetMedical" -Titre "Cabinet Médical" `
+    -Dossier ..\CabinetMedical -SansDemo -RenommerProjets</code></pre>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:24%">Paramètre</th><th>Effet</th></tr></thead>
+        <tbody>
+          <tr><td><code>-Nom</code></td>
+            <td>Obligatoire. Assembly, dossier d'installation, namespace si renommage.
+              Lettres et chiffres, commence par une lettre.</td></tr>
+          <tr><td><code>-Titre</code>, <code>-Editeur</code></td>
+            <td>Titres des fenêtres et métadonnées. Par défaut : le nom.</td></tr>
+          <tr><td><code>-Dossier</code></td>
+            <td>Destination, absente ou vide. Par défaut : un dossier frère nommé
+              <code>&lt;Nom&gt;</code>.</td></tr>
+          <tr><td><code>-SansDemo</code></td>
+            <td>Retire le module Exemples : entité, mapping, <code>DbSet</code>, droits, entrée de menu,
+              vue, ViewModel et tests. Génère la migration <code>SuppressionDemo</code> qui supprime la
+              table <code>Exemples</code>.</td></tr>
+          <tr><td><code>-RenommerProjets</code></td>
+            <td>Renomme dossiers, <code>.csproj</code>, <code>.sln</code> et l'espace de noms
+              <code>Framework.*</code> en <code>&lt;Nom&gt;.*</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul>
+      <li><b>Écrit dans <code>produit.json</code></b> : <code>nom</code>, <code>titre</code>,
+        <code>editeur</code>, <code>baseParDefaut</code> = <code>&lt;Nom&gt;_Base</code>, et une clé
+        HMAC aléatoire neuve. <code>Directory.Build.props</code> reçoit les mêmes nom, titre et
+        éditeur, version <code>0.1.0.0</code>.</li>
+      <li><b>Démo</b> : les blocs entourés de <code>// &lt;demo&gt;</code> et <code>// &lt;/demo&gt;</code>
+        sont retirés du code courant. Les migrations déjà livrées gardent l'historique de la table, et
+        c'est la migration <code>SuppressionDemo</code> qui la supprime en base.</li>
+      <li><b>Migration</b> : elle est générée par <code>dotnet ef migrations add</code>, donc
+        <code>dotnet-ef</code> 9.x doit être installé. La fabrique de conception lit la variable
+        <code>FRAMEWORK_POSTGRES</code> pour ce travail : elle n'ouvre aucune connexion et n'écrit
+        aucun secret.</li>
+      <li><b>Vérifier</b> : dans le nouveau dossier, <code>dotnet build</code> à 0 erreur /
+        0 avertissement, <code>dotnet test</code> vert, puis
+        <code>dotnet ef database update --project &lt;Nom&gt;.Data</code>.</li>
+      <li>Le script ne pousse rien et ne modifie jamais le dépôt d'origine. <code>docs/</code> et
+        <code>documentation/</code> restent ceux du socle : relisez-les dans le nouveau projet.</li>
     </ul>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
@@ -971,36 +1023,36 @@ public partial class EleveViewModel : CrudViewModelBase&lt;EleveEntity, EleveLig
         une neuve à chaque changement.</p>
     </div>
 
-    <h3 id="etape-branchements">9.7 · Les quatre branchements</h3>
+    <h3 id="etape-branchements">9.7 · Le branchement — une ligne dans le registre</h3>
 
-    <div class="steps">
-      <div class="step">
-        <h4>Le DataTemplate</h4>
-        <p>Dans <code>App.xaml</code>, avec les autres :</p>
-        <pre><code>&lt;DataTemplate DataType="{x:Type vm:EleveViewModel}"&gt;
-    &lt;views:EleveView /&gt;
-&lt;/DataTemplate&gt;</code></pre>
-      </div>
-      <div class="step">
-        <h4>L'enregistrement DI</h4>
-        <p>Dans <code>App.xaml.cs</code>, en transitoire :</p>
-        <pre><code>services.AddTransient&lt;EleveViewModel&gt;();</code></pre>
-      </div>
-      <div class="step">
-        <h4>L'entrée du menu</h4>
-        <p>Dans <code>ShellViewModel._tousLesItems</code> :</p>
-        <pre><code>new NavigationItem("Élèves", "\uE716", typeof(EleveViewModel), Droits.ElevesConsulter),</code></pre>
-        <p>Le glyphe est un caractère Segoe MDL2 Assets. La permission de consultation filtre l'entrée :
-          sans elle, l'écran n'apparaît pas et <code>realignerEcran()</code> renvoie le poste sur le
-          premier écran autorisé.</p>
-      </div>
-      <div class="step">
-        <h4>Le titre et l'export (facultatif)</h4>
-        <p>Le titre de la barre suit le libellé de l'<code>NavigationItem</code>. Pour un export, appelez
-          <code>CsvExportService</code> / <code>PdfReportService</code> depuis la commande, sous le droit
-          <code>ElevesExporter</code>.</p>
-      </div>
+    <p>Un écran se déclare une seule fois, dans <code>Framework.WPF/Navigation/Ecrans.cs</code> :</p>
+
+    <pre><code>new EcranMetier("Élèves", "\uE716", typeof(EleveViewModel), Droits.ElevesConsulter),</code></pre>
+
+    <p>Le registre <code>Ecrans.Tous</code> alimente les trois branchements qui se faisaient à la main :</p>
+
+    <ul>
+      <li><b>La DI</b> : <code>App.xaml.cs</code> boucle sur <code>Ecrans.Tous</code> et enregistre chaque
+        ViewModel en transitoire. Plus d'<code>AddTransient</code> à ajouter.</li>
+      <li><b>Les <code>DataTemplate</code></b> : <code>App</code> les fabrique au démarrage, un par écran.
+        <code>App.xaml</code> n'en contient plus.</li>
+      <li><b>La barre latérale</b> : <code>ShellViewModel</code> construit ses entrées depuis le même
+        registre. Le libellé, le glyphe et la permission viennent de là.</li>
+    </ul>
+
+    <div class="note">
+      <b class="t">La vue se déduit du nom</b>
+      <p><code>EleveViewModel</code> cherche <code>Framework.WPF.Views.EleveView</code>. Une vue au nom
+        différent se passe en cinquième argument :
+        <code>new EcranMetier("Paramétrage", "\uE713", typeof(ParametresPosteViewModel),
+        Droits.ParametresConsulter, typeof(ParametresView))</code>. Une vue absente fait échouer
+        <code>EcransTests</code> et le démarrage, pas un écran vide.</p>
     </div>
+
+    <p>Le glyphe est un caractère Segoe MDL2 Assets. La permission de consultation filtre l'entrée :
+      sans elle, l'écran n'apparaît pas et <code>realignerEcran()</code> renvoie le poste sur le premier
+      écran autorisé. Pour un export, appelez <code>CsvExportService</code> /
+      <code>PdfReportService</code> depuis la commande, sous le droit <code>ElevesExporter</code>.</p>
 
     <div class="note">
       <b class="t">Comment le menu navigue réellement</b>
@@ -1014,8 +1066,10 @@ public partial class EleveViewModel : CrudViewModelBase&lt;EleveEntity, EleveLig
 
     <h3 id="etape-tests">9.8 · Les tests</h3>
 
-    <p>Copiez <code>ExempleViewModelTests.cs</code>. Le socle fournit une fausse session, une horloge
-      pilotée et une base EF InMemory : aucune base PostgreSQL, aucune fenêtre.</p>
+    <p>Copiez <code>ComptesViewModelTests.cs</code> (ou <code>ExempleViewModelTests.cs</code> si la démo
+      est encore là). Le socle fournit une fausse session, une horloge pilotée et une base EF InMemory :
+      aucune base PostgreSQL, aucune fenêtre. <code>EcransTests</code> tient le registre : chaque écran
+      déclaré doit trouver sa vue, et chaque permission doit être tenue par au moins un rôle.</p>
 
     <pre><code>[Fact]
 public async Task Enregistrer_SansLeDroit_Refuse()
@@ -1254,7 +1308,8 @@ public async Task UnAutrePosteToucheLaTable_LaListeSeRecharge()
       <li>ViewModel : portée par opération, <code>Exiger</code>, garde de rechargement, notification ciblée.</li>
       <li>Vue : contrôles WPF-UI, jetons <code>DynamicResource</code>, boutons liés aux propriétés
         « actif ».</li>
-      <li><code>DataTemplate</code>, <code>AddTransient</code>, <code>NavigationItem</code>.</li>
+      <li>Une ligne dans <code>Ecrans.cs</code> : libellé, glyphe, ViewModel, permission. La vue suit
+        par convention ou se déclare. Rien à ajouter dans <code>App.xaml</code>, la DI ni le shell.</li>
       <li>Tests : validation, droits, CRUD, suppression logique, notification distante.</li>
       <li><code>dotnet build</code> à 0 erreur, 0 avertissement ; <code>dotnet test</code> vert.</li>
       <li>Rendu contrôlé à l'œil en clair <b>et</b> en sombre.</li>

@@ -120,10 +120,11 @@ public sealed class DroitsViewModelTests : IDisposable
 
         var utilisateur = ecran.Roles.Single(r => r.Cle == MatriceParDefaut.Utilisateur);
 
-        // Les 9 permissions propres + droits.consulter venu de Lecteur.
-        Assert.Equal(10, utilisateur.Permissions.Count);
+        // Les permissions propres de la matrice + droits.consulter venu de Lecteur.
+        var attendues = MatriceParDefaut.Creer().PermissionsDe(MatriceParDefaut.Utilisateur);
+        Assert.Equal(attendues.Count, utilisateur.Permissions.Count);
         Assert.Contains(Droits.DroitsConsulter, utilisateur.Permissions);
-        Assert.Equal("10 permissions", utilisateur.Compte);
+        Assert.Equal($"{attendues.Count} permissions", utilisateur.Compte);
         Assert.Contains(" · ", utilisateur.Resume, StringComparison.Ordinal);
     }
 

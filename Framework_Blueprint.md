@@ -69,10 +69,11 @@ copier/renommer →  entités + contexte →   migrations + synchro →  premier
    `Framework.WPF/Views/ExempleView.xaml`. Ils portent déjà liste filtrable,
    formulaire création/modification, suppression logique et recharge temps réel
    sur `ExternalEntityChangedMessage` — **WeakReferenceMessenger uniquement**
-   (le pont est déjà posé dans `App`). Trois branchements à refaire à la main :
-   la `NavigationItem` (avec sa permission) dans `ShellViewModel._tousLesItems`,
-   le `DataTemplate` dans `App.xaml`, l'enregistrement `AddTransient` du ViewModel
-   dans `App.xaml.cs`.
+   (le pont est déjà posé dans `App`). Un seul branchement : une ligne dans
+   `Framework.WPF/Navigation/Ecrans.cs` (`new EcranMetier("Élèves", glyphe,
+   typeof(EleveViewModel), Droits.ElevesConsulter)`) ; la DI, le `DataTemplate`
+   et le menu en dérivent. La vue suit par convention (`EleveViewModel` →
+   `EleveView`) ou se déclare en 5e argument.
    *Preuve que le trajet tient* : l'écran **Comptes** (`ComptesViewModel` +
    `ComptesView` + `CompteLigne`, livré en `871c7ea`) est sorti de cette copie
    sans dévier du patron, en y ajoutant ses propres gardes métier.
@@ -134,6 +135,7 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
 | Common | `TelemetrySentry` | amorçage optionnel par DSN, seuil Error+ |
 | Common | `GrowlAlertService` | notifications empilées, Dispatcher garanti |
 | WPF | `App.xaml.cs` | composition root ; Velopack en toute première ligne ; ouverture **automatique de l'assistant réseau** si le poste n'est pas configuré |
+| WPF | `Navigation/Ecrans.cs` | **registre d'écrans** : `EcranMetier(Libelle, Glyphe, ViewModelType, DroitRequis)` + `Ecrans.Tous` ; DI, `DataTemplate` et barre latérale s'y branchent sans liste recopiée |
 | WPF | `ThemeService` / `NavigationService` / `ShellViewModel` | thème à chaud + accent persisté ; pile de types résolue en DI ; sidebar **filtrée par les droits de la session**, recalculée à chaque changement de personne |
 | WPF | `ConnectionConfigWindow` | **assistant réseau autonome** : test, création de base, enregistrement — premier écran d'un poste neuf |
 | WPF | `DroitsViewModel` + `DroitsView` | écran « Rôles et permissions » : la matrice déroulée, la session courante marquée, les rôles déclarés qui ne mènent à aucun écran signalés, et la ligne « Porté par : 1 compte : stage » qui rattache chaque rôle aux comptes du poste sous `comptes.consulter` (refus → « comptes non listés ici », jamais un « 0 » inventé) |
@@ -141,7 +143,8 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
 | WPF | `ExempleViewModel` + `ExempleView` | **écran CRUD de référence**, réduit à sa déclaration : entité, ligne, droits, champs, `CreerEntite`/`Appliquer` — le reste vient de la base |
 | WPF | `ComptesViewModel` + `ComptesView` + `CompteLigne` | **écran de gestion des comptes** (EF-11) : créer un compte, changer un rôle, désactiver, lever un gel — sans SQL. Empreinte de mot de passe jamais remontée à la vue, liste de rôles fermée par la matrice, identifiant dupliqué refusé avant l'index unique, et **impossibilité de verrouiller sa propre session** (rôle, désactivation, suppression du compte courant refusés) |
 | Tests | `Framework.Tests` | hachage, chiffrement (fichier + DPAPI), licence/HWID complète, réglages, CSV/PDF, resolver + assistant, `AuthService` (gel inclus) sur EF InMemory, fabrique de conception (migrations), écran CRUD de référence, **matrice RBAC + `AutorisationService` + gates des écrans** (dont l'écran Comptes : empreinte seule à la création, gardes du compte courant, gel, suppression logique), **interceptor d'audit** (création signée, dernier éditeur nommé, radiation qui ne se déguise pas en modification, hors-session, `IsModified` espionné au moment du save, et preuve négative : un contexte monté à la main ne trace rien) |
-| CI | `.github/workflows/framework-ci.yml` | windows-latest : Release build + 213 tests sur tout push touchant le framework |
+| Outil | `tools/nouveau-projet.ps1` | clone le socle vers un produit : `produit.json` + `Directory.Build.props`, base `<Nom>_Base`, clé HMAC neuve, Git + commit initial ; `-SansDemo` retire le module Exemples (blocs `// <demo>`) et génère la migration de suppression ; `-RenommerProjets` renomme `Framework.*` en `<Nom>.*` |
+| CI | `.github/workflows/framework-ci.yml` | windows-latest : Release build + 249 tests sur tout push touchant le framework |
 
 ## 2. Règles permanentes du framework
 
@@ -314,7 +317,9 @@ Data et Common ne se référencent jamais entre eux (jonction au composition roo
   synchro. Le shell fournit en plus **un écran de référence**
   (`ExempleViewModel` + `ExempleView` + `ExempleEntity` + sa ligne dans la
   migration `Initial`). Le produit le copie, le renomme, puis supprime les
-  trois fichiers et la table `Exemples` dès sa première vraie table métier.
+  trois fichiers et la table `Exemples` dès sa première vraie table métier — ou
+  part directement avec `tools/nouveau-projet.ps1 -SansDemo`, qui fait ce
+  nettoyage et génère la migration `SuppressionDemo`.
   L'écran **Comptes** n'entre pas dans ce nettoyage : il appartient au socle et
   garde les clés `comptes.consulter` / `comptes.gerer` — le produit décide qui
   les tient, pas s'il les supprime.

@@ -55,15 +55,15 @@ public sealed class AuditInterceptorTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = new ExempleEntity { Libelle = "Frais de scolarité", Categorie = "Divers" };
-            contexte.Exemples.Add(ligne);
+            var ligne = new CompteEntity { Username = "Frais de scolarité", NomComplet = "Divers" };
+            contexte.Comptes.Add(ligne);
             await contexte.SaveChangesAsync();
             id = ligne.Id;
         }
 
         await using (var lecture = new FrameworkDbContext(options))
         {
-            var enBase = await lecture.Exemples.SingleAsync(e => e.Id == id);
+            var enBase = await lecture.Comptes.SingleAsync(e => e.Id == id);
 
             Assert.Equal(HeureFixe, enBase.CreatedAt);
             Assert.Equal("direction", enBase.CreatedBy);
@@ -81,8 +81,8 @@ public sealed class AuditInterceptorTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = new ExempleEntity { Libelle = "Location de salle", Categorie = "Divers" };
-            contexte.Exemples.Add(ligne);
+            var ligne = new CompteEntity { Username = "Location de salle", NomComplet = "Divers" };
+            contexte.Comptes.Add(ligne);
             await contexte.SaveChangesAsync();
             id = ligne.Id;
         }
@@ -91,14 +91,14 @@ public sealed class AuditInterceptorTests
         await using (var contexte = new FrameworkDbContext(
                          optionsAvecAudit(session(MatriceParDefaut.Utilisateur, "compta"), nomBase)))
         {
-            var ligne = await contexte.Exemples.SingleAsync(e => e.Id == id);
-            ligne.Note = "Corrigé après réclamation.";
+            var ligne = await contexte.Comptes.SingleAsync(e => e.Id == id);
+            ligne.NomComplet = "Corrigé après réclamation.";
             await contexte.SaveChangesAsync();
         }
 
         await using (var lecture = new FrameworkDbContext(options))
         {
-            var enBase = await lecture.Exemples.SingleAsync(e => e.Id == id);
+            var enBase = await lecture.Comptes.SingleAsync(e => e.Id == id);
 
             Assert.Equal("direction", enBase.CreatedBy);
             Assert.Equal("compta", enBase.UpdatedBy);
@@ -114,16 +114,16 @@ public sealed class AuditInterceptorTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = new ExempleEntity { Libelle = "Élève radié", Categorie = "Divers" };
-            contexte.Exemples.Add(ligne);
+            var ligne = new CompteEntity { Username = "Élève radié", NomComplet = "Divers" };
+            contexte.Comptes.Add(ligne);
             await contexte.SaveChangesAsync();
             id = ligne.Id;
         }
 
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = await contexte.Exemples.SingleAsync(e => e.Id == id);
-            contexte.Exemples.Remove(ligne);
+            var ligne = await contexte.Comptes.SingleAsync(e => e.Id == id);
+            contexte.Comptes.Remove(ligne);
             await contexte.SaveChangesAsync();
         }
 
@@ -131,7 +131,7 @@ public sealed class AuditInterceptorTests
         {
             // Le filtre global cache la ligne radiée : seule la relecture sans
             // filtre prouve qu'elle vit encore, avec son auteur de radiation.
-            var enBase = await lecture.Exemples.IgnoreQueryFilters().SingleAsync(e => e.Id == id);
+            var enBase = await lecture.Comptes.IgnoreQueryFilters().SingleAsync(e => e.Id == id);
 
             Assert.True(enBase.IsDeleted);
             Assert.Equal(HeureFixe, enBase.DeletedAt);
@@ -150,15 +150,15 @@ public sealed class AuditInterceptorTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = new ExempleEntity { Libelle = "Amorce sans connexion", Categorie = "Divers" };
-            contexte.Exemples.Add(ligne);
+            var ligne = new CompteEntity { Username = "Amorce sans connexion", NomComplet = "Divers" };
+            contexte.Comptes.Add(ligne);
             await contexte.SaveChangesAsync();
             id = ligne.Id;
         }
 
         await using (var lecture = new FrameworkDbContext(options))
         {
-            var enBase = await lecture.Exemples.SingleAsync(e => e.Id == id);
+            var enBase = await lecture.Comptes.SingleAsync(e => e.Id == id);
 
             Assert.Equal(HeureFixe, enBase.CreatedAt);
             Assert.Null(enBase.CreatedBy);
@@ -184,16 +184,16 @@ public sealed class AuditInterceptorTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = new ExempleEntity { Libelle = "Note de frais", Categorie = "Divers" };
-            contexte.Exemples.Add(ligne);
+            var ligne = new CompteEntity { Username = "Note de frais", NomComplet = "Divers" };
+            contexte.Comptes.Add(ligne);
             await contexte.SaveChangesAsync();
             id = ligne.Id;
         }
 
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = await contexte.Exemples.SingleAsync(e => e.Id == id);
-            ligne.Libelle = "Note de frais requalifiée";
+            var ligne = await contexte.Comptes.SingleAsync(e => e.Id == id);
+            ligne.Username = "note-frais-requalifiee";
             contexte.ChangeTracker.DetectChanges();
 
             // À cette seconde, seule la colonne visible est modifiée : l'audit
@@ -218,15 +218,15 @@ public sealed class AuditInterceptorTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(_optionsSansAudit))
         {
-            var ligne = new ExempleEntity { Libelle = "Sans interceptor", Categorie = "Divers" };
-            contexte.Exemples.Add(ligne);
+            var ligne = new CompteEntity { Username = "Sans interceptor", NomComplet = "Divers" };
+            contexte.Comptes.Add(ligne);
             await contexte.SaveChangesAsync();
             id = ligne.Id;
         }
 
         await using (var lecture = new FrameworkDbContext(_optionsSansAudit))
         {
-            var enBase = await lecture.Exemples.SingleAsync(e => e.Id == id);
+            var enBase = await lecture.Comptes.SingleAsync(e => e.Id == id);
 
             Assert.Equal(default, enBase.CreatedAt);
             Assert.Null(enBase.CreatedBy);
@@ -266,7 +266,7 @@ internal sealed class EspionDuChangeTracker : SaveChangesInterceptor
 
     private void Espionner(DbContext? contexte)
     {
-        var entry = contexte?.ChangeTracker.Entries<ExempleEntity>()
+        var entry = contexte?.ChangeTracker.Entries<CompteEntity>()
             .FirstOrDefault(e => e.State == EntityState.Modified);
 
         if (entry is null)

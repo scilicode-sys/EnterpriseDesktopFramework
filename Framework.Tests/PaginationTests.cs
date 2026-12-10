@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Framework.Core.Data;
+using Framework.Core.Rbac;
 using Framework.Data;
 using Framework.Data.Entities;
 using Framework.Data.Repositories;
@@ -11,18 +12,20 @@ namespace Framework.Tests;
 /// <summary>
 /// Pagination serveur : le découpage et le comptage total se font dans la requête,
 /// pas après un <c>ToList</c>. EF InMemory suffit pour mesurer la mécanique — le
-/// SQL de production est le même <c>Skip</c>/<c>Take</c>/<c>Count</c>.
+/// SQL de production est le même <c>Skip</c>/<c>Take</c>/<c>Count</c>. La table
+/// interrogée est Comptes, pas la table de démonstration : la suite reste valable
+/// quand un produit dérivé retire les Exemples.
 /// </summary>
 public sealed class PaginationTests : IDisposable
 {
     private readonly DbContextOptions<FrameworkDbContext> _options;
     private readonly FrameworkDbContext _contexte;
-    private readonly GenericRepository<ExempleEntity> _depot;
+    private readonly GenericRepository<CompteEntity> _depot;
 
-    private static readonly IReadOnlyList<Expression<Func<ExempleEntity, string?>>> Champs =
+    private static readonly IReadOnlyList<Expression<Func<CompteEntity, string?>>> Champs =
     [
-        e => e.Libelle,
-        e => e.Categorie,
+        c => c.Username,
+        c => c.NomComplet,
     ];
 
     public PaginationTests()
@@ -32,34 +35,38 @@ public sealed class PaginationTests : IDisposable
             .Options;
 
         _contexte = new FrameworkDbContext(_options);
-        _depot = new GenericRepository<ExempleEntity>(_contexte);
+        _depot = new GenericRepository<CompteEntity>(_contexte);
     }
 
     public void Dispose() => _contexte.Dispose();
+
+    private static CompteEntity compte(string username, string nomComplet, string role = MatriceParDefaut.Lecteur)
+        => new()
+        {
+            Username = username,
+            NomComplet = nomComplet,
+            Role = role,
+            PasswordHash = "pbkdf2$sha256$depuis-le-test",
+        };
 
     private void semer(int nombre, string prefixe = "Ligne")
     {
         for (var i = 1; i <= nombre; i++)
         {
-            _contexte.Exemples.Add(new ExempleEntity
-            {
-                Libelle = $"{prefixe} {i:00}",
-                Categorie = "Stock",
-                Montant = i,
-            });
+            _contexte.Comptes.Add(compte($"user{i:00}", $"{prefixe} {i:00}"));
         }
 
         _contexte.SaveChanges();
     }
 
-    private Task<IPagedResult<ExempleEntity>> pageAsync(int page, int taille = 10, string? filtre = null)
-        => _depot.PagedAsync(new PagedRequete<ExempleEntity>
+    private Task<IPagedResult<CompteEntity>> pageAsync(int page, int taille = 10, string? filtre = null)
+        => _depot.PagedAsync(new PagedRequete<CompteEntity>
         {
             Page = page,
             TaillePage = taille,
             Filtre = filtre,
             ChampsFiltrables = Champs,
-            Tri = requete => requete.OrderBy(e => e.Libelle),
+            Tri = requete => requete.OrderBy(c => c.Username),
         });
 
     [Fact]
@@ -72,7 +79,7 @@ public sealed class PaginationTests : IDisposable
         Assert.Equal(25, resultat.Total);
         Assert.Equal(3, resultat.Pages);
         Assert.Equal(10, resultat.Items.Count);
-        Assert.Equal("Ligne 01", resultat.Items[0].Libelle);
+        Assert.Equal("user01", resultat.Items[0].Username);
         Assert.True(resultat.ASuivante);
         Assert.False(resultat.APrecedente);
     }
@@ -118,23 +125,23 @@ public sealed class PaginationTests : IDisposable
     [Fact]
     public async Task Paged_Filtre_IgnoreCasseEtAccents()
     {
-        _contexte.Exemples.AddRange(
-            new ExempleEntity { Libelle = "Élève inscrit", Categorie = "Scolarité", Montant = 1m },
-            new ExempleEntity { Libelle = "Beta", Categorie = "Vente", Montant = 2m });
+        _contexte.Comptes.AddRange(
+            compte("eleve", "Élève inscrit", "Scolarité"),
+            compte("beta", "Beta", "Vente"));
         _contexte.SaveChanges();
 
         var resultat = await pageAsync(1, 10, "eleve");
 
         var ligne = Assert.Single(resultat.Items);
-        Assert.Equal("Élève inscrit", ligne.Libelle);
+        Assert.Equal("Élève inscrit", ligne.NomComplet);
         Assert.Equal(1, resultat.Total);
     }
 
     [Fact]
-    public async Task Paged_FiltreSurCategorie_CompteLeTotalFiltre()
+    public async Task Paged_FiltreSurRole_CompteLeTotalFiltre()
     {
         semer(12);
-        _contexte.Exemples.Add(new ExempleEntity { Libelle = "Autre", Categorie = "Vente", Montant = 0m });
+        _contexte.Comptes.Add(compte("autre", "Vente", "AutreRole"));
         _contexte.SaveChanges();
 
         var resultat = await pageAsync(1, 10, "vente");
@@ -159,7 +166,7 @@ public sealed class PaginationTests : IDisposable
     {
         semer(30);
 
-        var enorme = await _depot.PagedAsync(new PagedRequete<ExempleEntity>
+        var enorme = await _depot.PagedAsync(new PagedRequete<CompteEntity>
         {
             Page = 1,
             TaillePage = 5_000,
@@ -167,10 +174,10 @@ public sealed class PaginationTests : IDisposable
         });
 
         // 30 lignes semées seulement : la borne se lit sur la taille retenue.
-        Assert.Equal(PagedRequete<ExempleEntity>.TailleMaximale, enorme.TaillePage);
+        Assert.Equal(PagedRequete<CompteEntity>.TailleMaximale, enorme.TaillePage);
         Assert.Equal(30, enorme.Items.Count);
 
-        var nulle = await _depot.PagedAsync(new PagedRequete<ExempleEntity>
+        var nulle = await _depot.PagedAsync(new PagedRequete<CompteEntity>
         {
             Page = 0,
             TaillePage = 0,
@@ -184,7 +191,7 @@ public sealed class PaginationTests : IDisposable
     [Fact]
     public void Resultat_SansLigne_NAnnonceNiPageNiSuite()
     {
-        var vide = PagedResult<ExempleEntity>.Vide(25);
+        var vide = PagedResult<CompteEntity>.Vide(25);
 
         Assert.Equal(0, vide.Total);
         Assert.Equal(0, vide.Pages);

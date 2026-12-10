@@ -20,6 +20,7 @@ public sealed class DesignTimeDbContextFactoryTests : IDisposable
 
     private readonly string _dossier;
     private readonly string? _valeurInitiale;
+    private readonly string? _chaineInitiale;
 
     public DesignTimeDbContextFactoryTests()
     {
@@ -28,13 +29,17 @@ public sealed class DesignTimeDbContextFactoryTests : IDisposable
 
         Directory.CreateDirectory(_dossier);
         _valeurInitiale = Environment.GetEnvironmentVariable(DesignTimeDbContextFactory.VariableNomApplication);
+        _chaineInitiale = Environment.GetEnvironmentVariable(DesignTimeDbContextFactory.VariableChaineConnexion);
         Environment.SetEnvironmentVariable(DesignTimeDbContextFactory.VariableNomApplication, NomTest);
+        Environment.SetEnvironmentVariable(DesignTimeDbContextFactory.VariableChaineConnexion, null);
     }
 
     public void Dispose()
     {
         Environment.SetEnvironmentVariable(
             DesignTimeDbContextFactory.VariableNomApplication, _valeurInitiale);
+        Environment.SetEnvironmentVariable(
+            DesignTimeDbContextFactory.VariableChaineConnexion, _chaineInitiale);
 
         try
         {
@@ -123,7 +128,33 @@ public sealed class DesignTimeDbContextFactoryTests : IDisposable
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(new[] { "Comptes", "Exemples" }, tables);
+        Assert.Contains("Comptes", tables);
+        Assert.Equal(tables.Length, tables.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void CreateDbContext_ChaineImposeeParVariable_NeLitAucunReglage()
+    {
+        // Chemin de l'outil de démarrage : générer une migration sur un dossier
+        // neuf, avant que le poste ait le moindre settings.json.
+        Environment.SetEnvironmentVariable(
+            DesignTimeDbContextFactory.VariableChaineConnexion,
+            "Host=localhost;Database=sonde;Username=sonde;Password=sonde");
+
+        try
+        {
+            var fabrique = new DesignTimeDbContextFactory();
+            using var contexte = fabrique.CreateDbContext(Array.Empty<string>());
+
+            var chaine = contexte.Database.GetConnectionString();
+            Assert.Contains("Database=sonde", chaine, StringComparison.Ordinal);
+            Assert.Contains($"Application Name={PostgresConnectionResolver.ClientSyncId}",
+                chaine, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(DesignTimeDbContextFactory.VariableChaineConnexion, null);
+        }
     }
 
     private void EcrireReglages(string json)

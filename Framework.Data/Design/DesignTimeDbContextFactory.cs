@@ -6,6 +6,7 @@ using Framework.Data.Postgres;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 
 namespace Framework.Data.Design;
 
@@ -32,10 +33,35 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Fra
 {
     public const string VariableNomApplication = "FRAMEWORK_APP_NAME";
 
+    /// <summary>
+    /// Chaîne de connexion imposée à l'outillage (outil de démarrage de projet,
+    /// CI). Aucun secret n'est écrit : la variable ne vit que le temps de la
+    /// commande <c>dotnet ef</c>. Elle ne sert jamais à l'application.
+    /// </summary>
+    public const string VariableChaineConnexion = "FRAMEWORK_POSTGRES";
+
     private static readonly JsonSerializerOptions LectureOptions = new(JsonSerializerDefaults.Web);
 
     public FrameworkDbContext CreateDbContext(string[] args)
     {
+        // Génération de migration hors poste configuré : la chaîne vient de la
+        // variable, et aucune connexion n'est ouverte pour créer le modèle.
+        if (Environment.GetEnvironmentVariable(VariableChaineConnexion) is { Length: > 0 } chaine)
+        {
+            // Même anti-écho que le poste : la chaîne imposée reste identifiée.
+            var identifiee = new NpgsqlConnectionStringBuilder(chaine)
+            {
+                ApplicationName = PostgresConnectionResolver.ClientSyncId,
+            };
+
+            var impose = new DbContextOptionsBuilder<FrameworkDbContext>();
+            impose.UseNpgsql(identifiee.ConnectionString, npgsql => npgsql
+                .EnableRetryOnFailure(3, TimeSpan.FromSeconds(2), null)
+                .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
+
+            return new FrameworkDbContext(impose.Options);
+        }
+
         var reglages = LireReglages();
 
         if (string.IsNullOrWhiteSpace(reglages.Host)

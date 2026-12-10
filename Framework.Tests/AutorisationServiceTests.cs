@@ -47,10 +47,10 @@ public class AutorisationServiceTests
     {
         var (_, autorisation) = deux(MatriceParDefaut.Lecteur);
 
-        Assert.True(autorisation.Peut(Droits.ExemplesConsulter));
+        Assert.True(autorisation.Peut(Droits.TableauDeBordConsulter));
         Assert.True(autorisation.Peut(Droits.DroitsConsulter));
-        Assert.False(autorisation.Peut(Droits.ExemplesModifier));
-        Assert.False(autorisation.Peut(Droits.ExemplesSupprimer));
+        Assert.False(autorisation.Peut(Droits.ComptesGerer));
+        Assert.False(autorisation.Peut(Droits.ComptesConsulter));
     }
 
     [Fact]
@@ -69,11 +69,11 @@ public class AutorisationServiceTests
     {
         var (_, autorisation) = deux(MatriceParDefaut.Lecteur);
 
-        var erreur = Assert.Throws<AutorisationRefuseeException>(() => autorisation.Exiger(Droits.ExemplesModifier));
+        var erreur = Assert.Throws<AutorisationRefuseeException>(() => autorisation.Exiger(Droits.ComptesGerer));
 
-        Assert.Equal(Droits.ExemplesModifier, erreur.Permission);
+        Assert.Equal(Droits.ComptesGerer, erreur.Permission);
         Assert.Equal(MatriceParDefaut.Lecteur, erreur.RoleCle);
-        Assert.Contains("exemples.modifier", erreur.Message, StringComparison.Ordinal);
+        Assert.Contains("comptes.gerer", erreur.Message, StringComparison.Ordinal);
         Assert.Contains("Lecteur", erreur.Message, StringComparison.Ordinal);
     }
 
@@ -82,7 +82,7 @@ public class AutorisationServiceTests
     {
         var (_, autorisation) = deux(MatriceParDefaut.Utilisateur);
 
-        autorisation.Exiger(Droits.ExemplesSupprimer);
+        autorisation.Exiger(Droits.ComptesConsulter);
         autorisation.Exiger(Droits.DroitsConsulter);
     }
 
@@ -91,7 +91,7 @@ public class AutorisationServiceTests
     {
         var autorisation = new AutorisationService(new FakeSession(), MatriceParDefaut.Creer());
 
-        var erreur = Assert.Throws<AutorisationRefuseeException>(() => autorisation.Exiger(Droits.ExemplesConsulter));
+        var erreur = Assert.Throws<AutorisationRefuseeException>(() => autorisation.Exiger(Droits.TableauDeBordConsulter));
 
         Assert.Null(erreur.RoleCle);
         Assert.DoesNotContain("« »", erreur.Message, StringComparison.Ordinal);
@@ -109,10 +109,10 @@ public class AutorisationServiceTests
 
         session.SeConnecter(MatriceParDefaut.Lecteur);
         Assert.False(autorisation.Peut(Droits.ComptesGerer));
-        Assert.True(autorisation.Peut(Droits.ExemplesConsulter));
+        Assert.True(autorisation.Peut(Droits.DroitsConsulter));
 
         session.FermerSession();
-        Assert.False(autorisation.Peut(Droits.ExemplesConsulter));
+        Assert.False(autorisation.Peut(Droits.DroitsConsulter));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class AutorisationServiceTests
         var autorisation = new AutorisationService(new FakeSession("Superviseur"), matrice);
 
         Assert.True(autorisation.Peut("postes.gerer"));
-        Assert.False(autorisation.Peut(Droits.ExemplesConsulter));
+        Assert.False(autorisation.Peut(Droits.ComptesConsulter));
     }
 
     [Fact]
@@ -137,6 +137,6 @@ public class AutorisationServiceTests
         var autorisation = new AutorisationService(session, MatriceParDefaut.Creer());
 
         Assert.Equal("Utilisateur", autorisation.RoleCourant);
-        Assert.Contains(Droits.ExemplesModifier, autorisation.PermissionsCourantes);
+        Assert.Contains(Droits.ComptesConsulter, autorisation.PermissionsCourantes);
     }
 }

@@ -511,7 +511,7 @@ public sealed class ComptesViewModelTests : IDisposable
 
         await ecran.ReactualiserSiNotreTableAsync(new SyncNotificationDto
         {
-            Table = "Exemples",
+            Table = "Rapports",
             Operation = "U",
             Sender = "framework-autre-poste-4242",
         });

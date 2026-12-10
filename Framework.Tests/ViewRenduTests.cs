@@ -9,6 +9,7 @@ using Framework.Data;
 using Framework.Data.Entities;
 using Framework.WPF;
 using Framework.WPF.Converters;
+using Framework.WPF.Services;
 using Framework.WPF.ViewModels;
 using Framework.WPF.Views;
 using Microsoft.EntityFrameworkCore;
@@ -123,6 +124,7 @@ public sealed class ViewRenduTests : IDisposable
         Assert.Contains("Stagiaire", rendus);
     }
 
+    // <demo>
     [Fact]
     public async Task ExempleView_Rendue_laGrilleAfficheSesLignes()
     {
@@ -147,6 +149,8 @@ public sealed class ViewRenduTests : IDisposable
         Assert.Contains("Location de salle", rendus);
     }
 
+    // </demo>
+
     [Fact]
     public void DashboardView_Rendue_leCompteurSePose()
     {
@@ -168,7 +172,8 @@ public sealed class ViewRenduTests : IDisposable
 
         var rendus = rendre(() => new LoginWindow(ecran), ecran);
 
-        Assert.Contains("Framework Desktop — socle de démarrage générique.", rendus);
+        // Le titre vient de produit.json : un produit dérivé ne casse pas ce test.
+        Assert.Contains(IdentiteUi.SousTitre, rendus);
     }
 
     /// <summary>Le texte réellement posé sur l'écran, carte par carte.</summary>

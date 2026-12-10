@@ -24,8 +24,10 @@ public class FrameworkDbContext : DbContext
 
     public DbSet<CompteEntity> Comptes => Set<CompteEntity>();
 
+    // <demo>
     /// <summary>Table de démonstration du CRUD : à supprimer avec l'écran « Exemples ».</summary>
     public DbSet<ExempleEntity> Exemples => Set<ExempleEntity>();
+    // </demo>
 
     public FrameworkDbContext(DbContextOptions<FrameworkDbContext> options)
         : base(options)

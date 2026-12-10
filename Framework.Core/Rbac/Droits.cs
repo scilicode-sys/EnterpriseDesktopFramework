@@ -19,10 +19,12 @@ public static class Droits
     public const string VerbeGerer = "gerer";
 
     public const string TableauDeBordConsulter = "tableaubord.consulter";
+    // <demo>
     public const string ExemplesConsulter = "exemples.consulter";
     public const string ExemplesModifier = "exemples.modifier";
     public const string ExemplesSupprimer = "exemples.supprimer";
     public const string ExemplesExporter = "exemples.exporter";
+    // </demo>
     public const string RapportsConsulter = "rapports.consulter";
     public const string RapportsGenerer = "rapports.generer";
     public const string ComptesConsulter = "comptes.consulter";

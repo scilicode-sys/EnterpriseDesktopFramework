@@ -70,12 +70,9 @@ public sealed class ConcurrenceTests
         }
 
         // Les deux tables réelles du socle sont bien couvertes, aucune autre.
-        Assert.Equal(
-            new[] { "Comptes", "Exemples" },
-            contexte.Model.GetEntityTypes()
-                .Select(type => type.GetTableName())
-                .OrderBy(nom => nom, StringComparer.Ordinal)
-                .ToArray());
+        Assert.Contains(
+            "Comptes",
+            contexte.Model.GetEntityTypes().Select(type => type.GetTableName()));
     }
 
     [Fact]
@@ -99,16 +96,16 @@ public sealed class ConcurrenceTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(_options))
         {
-            var amorce = new ExempleEntity { Libelle = "Frais de cantine", Categorie = "Divers" };
-            contexte.Exemples.Add(amorce);
+            var amorce = new CompteEntity { Username = "Frais de cantine", NomComplet = "Divers" };
+            contexte.Comptes.Add(amorce);
             await contexte.SaveChangesAsync();
             id = amorce.Id;
         }
 
         using var portes = portesEnConflit();
         var unTravail = portes.GetRequiredService<IUnitOfWork>();
-        var ligne = await unTravail.Repository<ExempleEntity>().GetByIdAsync(id);
-        ligne!.Libelle = "Frais de cantine requalifiés";
+        var ligne = await unTravail.Repository<CompteEntity>().GetByIdAsync(id);
+        ligne!.Username = "frais-cantine-requalifies";
 
         var ex = await Assert.ThrowsAsync<ConflitEntrePostesException>(
             () => unTravail.SaveChangesAsync());
@@ -129,8 +126,8 @@ public sealed class ConcurrenceTests
         var ex = await Assert.ThrowsAsync<ConflitEntrePostesException>(
             () => unTravail.ExecuteInTransactionAsync(async cancellationToken =>
             {
-                await unTravail.Repository<ExempleEntity>().AddAsync(
-                    new ExempleEntity { Libelle = "Bourse annulée", Categorie = "Divers" },
+                await unTravail.Repository<CompteEntity>().AddAsync(
+                    new CompteEntity { Username = "Bourse annulée", NomComplet = "Divers" },
                     cancellationToken);
                 await unTravail.SaveChangesAsync(cancellationToken);
             }));
@@ -142,28 +139,29 @@ public sealed class ConcurrenceTests
         // ce test prouve, c'est que le conflit traverse la frontière transactionnelle
         // déjà traduit en phrase d'écran.
         await using var lecture = new FrameworkDbContext(_options);
-        Assert.Empty(await lecture.Exemples
+        Assert.Empty(await lecture.Comptes
             .IgnoreQueryFilters()
-            .Where(e => e.Libelle == "Bourse annulée")
+            .Where(e => e.Username == "Bourse annulée")
             .ToListAsync());
     }
 
     [Fact]
     public void ConflitEntrePostes_LaPhraseSuitLeNombreDeLignes_ToujoursSansJargon()
     {
-        var une = new ConflitEntrePostesException(new[] { nameof(ExempleEntity) });
+        var une = new ConflitEntrePostesException(new[] { nameof(CompteEntity) });
         Assert.StartsWith(
             "La ligne que vous modifiez vient d'être changée par un autre poste.",
             une.Message,
             StringComparison.Ordinal);
-        Assert.Equal(new[] { nameof(ExempleEntity) }, une.EntitesEnConflit);
+        Assert.Equal(new[] { nameof(CompteEntity) }, une.EntitesEnConflit);
 
         var plusieurs = new ConflitEntrePostesException(
-            new[] { nameof(ExempleEntity), nameof(CompteEntity) });
+            new[] { nameof(CompteEntity), "ClasseDuProduit" });
         Assert.StartsWith("Plusieurs lignes que vous modifiez", plusieurs.Message, StringComparison.Ordinal);
         Assert.Equal(2, plusieurs.EntitesEnConflit.Count);
     }
 
+    // <demo>
     [Fact]
     public async Task EcranExemple_UnConflitSeMontreEnFrançais_SansFausseAlerte()
     {
@@ -208,6 +206,8 @@ public sealed class ConcurrenceTests
         Assert.Equal("Cantine février", Assert.Single(ecran.Lignes).Libelle);
     }
 
+    // </demo>
+
     [Fact]
     public async Task InMemory_NeContrôlePasLeJeton_LaPreuveVraieVientDUnPostePostgreSQL()
     {
@@ -222,8 +222,8 @@ public sealed class ConcurrenceTests
         Guid id;
         await using (var contexte = new FrameworkDbContext(options))
         {
-            var ligne = new ExempleEntity { Libelle = "Prestation initiale", Categorie = "Divers" };
-            contexte.Exemples.Add(ligne);
+            var ligne = new CompteEntity { Username = "Prestation initiale", NomComplet = "Divers" };
+            contexte.Comptes.Add(ligne);
             await contexte.SaveChangesAsync();
             id = ligne.Id;
         }
@@ -233,10 +233,10 @@ public sealed class ConcurrenceTests
         {
             await using var poste2 = new FrameworkDbContext(options);
 
-            var ligne1 = await poste1.Exemples.SingleAsync(e => e.Id == id);
-            var ligne2 = await poste2.Exemples.SingleAsync(e => e.Id == id);
-            ligne1.Libelle = "Écriture du poste 1";
-            ligne2.Libelle = "Écriture du poste 2";
+            var ligne1 = await poste1.Comptes.SingleAsync(e => e.Id == id);
+            var ligne2 = await poste2.Comptes.SingleAsync(e => e.Id == id);
+            ligne1.Username = "Écriture du poste 1";
+            ligne2.Username = "Écriture du poste 2";
 
             await poste1.SaveChangesAsync();
             await poste2.SaveChangesAsync();
@@ -246,7 +246,7 @@ public sealed class ConcurrenceTests
         // relecture fraîche dit ce que le fournisseur a réellement écrit.
         await using (var lecture = new FrameworkDbContext(options))
         {
-            valeurFinale = (await lecture.Exemples.SingleAsync(e => e.Id == id)).Libelle;
+            valeurFinale = (await lecture.Comptes.SingleAsync(e => e.Id == id)).Username;
         }
 
         Assert.Equal("Écriture du poste 2", valeurFinale);

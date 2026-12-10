@@ -21,10 +21,12 @@ public static class MatriceParDefaut
         new RoleDefini(Utilisateur, "Utilisateur", new[]
         {
             Droits.TableauDeBordConsulter,
+            // <demo>
             Droits.ExemplesConsulter,
             Droits.ExemplesModifier,
             Droits.ExemplesSupprimer,
             Droits.ExemplesExporter,
+            // </demo>
             Droits.RapportsConsulter,
             Droits.RapportsGenerer,
             Droits.ComptesConsulter,
@@ -37,7 +39,9 @@ public static class MatriceParDefaut
         new RoleDefini(Lecteur, "Lecteur", new[]
         {
             Droits.TableauDeBordConsulter,
+            // <demo>
             Droits.ExemplesConsulter,
+            // </demo>
             Droits.RapportsConsulter,
             Droits.DroitsConsulter,
         })

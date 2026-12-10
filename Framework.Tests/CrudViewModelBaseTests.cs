@@ -12,18 +12,18 @@ using Xunit;
 namespace Framework.Tests;
 
 /// <summary>
-/// La base CRUD d'écran, mesurée sur l'écran de référence qui en dérive :
-/// pagination (page, total, boutons), nom de table déduit du modèle EF, et
-/// recherche qui repart de la première page. Le reste du cycle — validation,
+/// La base CRUD d'écran, mesurée sur l'écran Comptes qui en dérive : pagination
+/// (page, total, boutons), nom de table déduit du modèle EF, et recherche qui
+/// repart de la première page. Le cycle complet d'un écran dérivé — validation,
 /// écriture, suppression, droits, notifications — est couvert par
-/// <see cref="ExempleViewModelTests"/> et <see cref="ComptesViewModelTests"/>,
-/// qui passent désormais par cette même base.
+/// <see cref="ComptesViewModelTests"/>.
 /// </summary>
 public sealed class CrudViewModelBaseTests : IDisposable
 {
     private readonly DbContextOptions<FrameworkDbContext> _options;
     private readonly ServiceProvider _portes;
     private readonly FakeSession _session = new(MatriceParDefaut.Administrateur);
+    private readonly IMatriceRoles _matrice = MatriceParDefaut.Creer();
 
     public CrudViewModelBaseTests()
     {
@@ -41,11 +41,13 @@ public sealed class CrudViewModelBaseTests : IDisposable
 
     public void Dispose() => _portes.Dispose();
 
-    private ExempleViewModel creerEcran()
+    private ComptesViewModel creerEcran()
         => new(
             _portes.GetRequiredService<IServiceScopeFactory>(),
             _portes.GetRequiredService<IAlertService>(),
-            new AutorisationService(_session, MatriceParDefaut.Creer()));
+            new AutorisationService(_session, _matrice),
+            _session,
+            _matrice);
 
     private async Task semerAsync(int nombre)
     {
@@ -53,11 +55,12 @@ public sealed class CrudViewModelBaseTests : IDisposable
 
         for (var i = 1; i <= nombre; i++)
         {
-            contexte.Exemples.Add(new ExempleEntity
+            contexte.Comptes.Add(new CompteEntity
             {
-                Libelle = $"Ligne {i:00}",
-                Categorie = "Stock",
-                Montant = i,
+                Username = $"user{i:00}",
+                NomComplet = $"Ligne {i:00}",
+                Role = MatriceParDefaut.Lecteur,
+                PasswordHash = "pbkdf2$sha256$depuis-le-test",
             });
         }
 
@@ -69,8 +72,8 @@ public sealed class CrudViewModelBaseTests : IDisposable
     {
         var ecran = creerEcran();
 
-        // ExempleEntityConfiguration dit ToTable("Exemples") : aucun écran ne le recopie.
-        Assert.Equal("Exemples", ecran.NomTable);
+        // Aucun écran ne recopie ToTable("Comptes") : le nom vient du modèle EF.
+        Assert.Equal("Comptes", ecran.NomTable);
     }
 
     [Fact]
