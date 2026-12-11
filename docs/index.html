@@ -811,8 +811,14 @@ new RoleDefini(Utilisateur, "Utilisateur", new[]
 
     <p>Tout le cycle de vie d'un écran de liste est déjà écrit une fois, dans
       <code>CrudViewModelBase&lt;TEntite, TLigne&gt;</code>
-      (<code>Framework.WPF/ViewModels/CrudViewModelBase.cs</code>) : chargement paginé, recherche,
+      (<code>Framework.WPF/ViewModels/CrudViewModelBase*.cs</code>) : chargement paginé, recherche,
       sélection, sauvegarde, suppression, droits, synchro LISTEN/NOTIFY, messages d'erreur.</p>
+
+    <p>La classe est répartie en cinq fichiers, un rôle par fichier : <code>CrudViewModelBase.cs</code>
+      (déclarations et état), <code>.Chargement.cs</code> (lecture, pages, synchro),
+      <code>.Ecriture.cs</code> (enregistrer, supprimer), <code>.Export.cs</code> (CSV) et
+      <code>.Etat.cs</code> (propriétés dérivées). Un écran hérite de la classe entière : il n'a
+      jamais à savoir dans quel fichier vit une méthode.</p>
 
     <p>Un écran métier n'écrit plus cette mécanique. Il déclare son entité, sa ligne d'affichage et
       ses champs de formulaire. Voici le fichier complet d'un écran <b>Élèves</b> :</p>

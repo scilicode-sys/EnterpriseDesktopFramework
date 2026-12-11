@@ -1,7 +1,8 @@
 # État du projet
 
-- **Commit** : b698015 — navigation WPF corrigée (DataTemplateKey) après diagnostics de connexion + export CSV
+- **Commit** : 7944cd5 — navigation WPF corrigée (DataTemplateKey), diagnostics de connexion + export CSV, base CRUD découpée en partials
 - **Fait** :
+  - Refactoring : `CrudViewModelBase` (776 lignes) est découpé en cinq partials — `.cs` (déclarations, état), `.Chargement.cs`, `.Ecriture.cs`, `.Export.cs`, `.Etat.cs`. Aucun changement d'API : build 0/0 et 256 tests verts après découpage. `docs/index.html` § 9.5 le mentionne.
   - Navigation : `EnregistrerTemplates()` dans `Framework.WPF/App.xaml.cs` enregistre chaque `DataTemplate` sous `new DataTemplateKey(ecran.ViewModelType)`. Avant, la clé brute du type était utilisée : le shell affichait le nom complet du ViewModel au lieu de la vue. Test de rendu ajouté.
   - Diagnostics de connexion : `LoginViewModel` distingue panne réseau, migrations EF en attente (`GetPendingMigrationsAsync`) et erreur d'authentification (`DiagnosticConnexion`). `IEtatBase` dans Core, `EtatBase` dans Data.
   - Export CSV : bouton « Exporter CSV » dans `PageCrud`, `DroitExporter` dérivé du droit de consultation, `ConstruireExportAsync`, `Droits.ComptesExporter` + `MatriceParDefaut`.
